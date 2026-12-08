@@ -20,10 +20,13 @@ export async function GET(
   if (!isUuid(id)) return errors.notFound("Session");
   const itemId = new URL(request.url).searchParams.get("item");
   if (itemId !== null && !isUuid(itemId)) return errors.notFound("Item");
+  // A slide has no results, but the console shows how many people are lost.
+  const slideId = new URL(request.url).searchParams.get("slide");
+  if (slideId !== null && !isUuid(slideId)) return errors.notFound("Item");
   const forConsole = new URL(request.url).searchParams.get("view") === "console";
   const { supabase } = auth.ctx;
 
-  const [session, participants, latest] = await Promise.all([
+  const [session, participants, latest, lost] = await Promise.all([
     supabase.from("sessions").select("id, state_version").eq("id", id).maybeSingle(),
     supabase.from("participants").select("id", { count: "exact", head: true }).eq("session_id", id),
     itemId
@@ -35,13 +38,19 @@ export async function GET(
           .order("updated_at", { ascending: false })
           .limit(1)
       : null,
+    slideId
+      ? supabase
+          .from("confusion_flags")
+          .select("participant_id", { count: "exact", head: true })
+          .eq("session_item_id", slideId)
+      : null,
   ]);
   if (!session.data) return errors.notFound("Session");
 
   const responseCount = latest?.count ?? 0;
   const lastUpdate = latest?.data?.[0]?.updated_at ?? "none";
   // The version is part of it because hiding a word changes no response row.
-  const etag = `"${itemId ?? "lobby"}:${forConsole ? "c" : "p"}:${session.data.state_version}:${responseCount}:${lastUpdate}:${participants.count ?? 0}"`;
+  const etag = `"${itemId ?? slideId ?? "lobby"}:${forConsole ? "c" : "p"}:${session.data.state_version}:${responseCount}:${lastUpdate}:${participants.count ?? 0}:${lost?.count ?? 0}"`;
   if (request.headers.get("if-none-match") === etag) {
     return new Response(null, { status: 304, headers: { ...HEADERS, ETag: etag } });
   }
@@ -62,6 +71,7 @@ export async function GET(
   const payload: ResultsPayload = {
     participant_count: participants.count ?? 0,
     response_count: responseCount,
+    lost_count: lost?.count ?? 0,
     results,
   };
   return Response.json(payload, { headers: { ...HEADERS, ETag: etag } });

@@ -87,6 +87,9 @@ export type PacedState = {
   items: PacedItem[];
 };
 
+// One earlier slide, for scroll back.
+export type HistorySlide = { position: number; image_url: string | null; alt_text: string | null };
+
 // Sent with the reply to an answer, only when instant feedback is on.
 export type AnswerFeedback = { is_correct: boolean | null; answer_key: unknown };
 
@@ -144,6 +147,8 @@ export type PresenterState = {
 export type ResultsPayload = {
   participant_count: number;
   response_count: number;
+  // How many people have flagged the item as "I'm lost".
+  lost_count: number;
   results: ItemResults | null;
 };
 
