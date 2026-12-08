@@ -139,6 +139,60 @@ After the session: report, CSV export, "I'm lost", scroll back, review pack and 
 - **Deleting a session** uses `delete_session`, which checks access and then deletes the session. Foreign keys cascade to its items, participants, responses and flags. Usage events are kept for metering but lose their `session_id`, so no row refers to the session afterwards. Slide image files belong to the deck and are not touched.
 - **Recent sessions** are listed under the decks on `/app`, with links to the console or report and a delete button.
 
+## 2026-12-08: Phase 8
+
+Hardening and deployment.
+
+### Decisions
+
+- **Rate limits are counted in Postgres** (`rate_limits`, fixed one minute windows), so every instance of the web app shares the same counts. No new service and no new dependency.
+- **Wrong join codes: 30 a minute for each network.** Once a network has used them up, every join attempt from it is refused until the minute ends, including one with a correct code. Refusing only the wrong ones would not stop guessing, because the right guess would still get through. Correct codes are never counted, so a whole lecture theatre joining from one address is not slowed. The cost is that one person hammering wrong codes can hold up joins from their own network for up to a minute. People already in the session are not affected.
+- **Answers: 20 a minute for each participant.** Never by IP address.
+- **No IP address is stored.** The rate limit key is an HMAC of the address with a server secret, kept for about a day.
+- **If the rate limit counter cannot be reached, the request is allowed.** A fault in rate limiting must not stop a lecture.
+- **Retention.** `workspaces.retention_months` (1 to 36 months from the settings page, 12 by default). The cleanup deletes participants, and with them their answers and flags, once that long has passed since the session ended. The session, its slides and its questions stay, marked with `participant_data_deleted_at`.
+- **The scheduled cleanup runs in the worker,** once a day, and not as a database cron job. The worker is already a long-running process with the secret key, and the cleanup also has to remove files, which needs the storage API. With several workers, set `MAINTENANCE=off` on all but one.
+- **The cleanup also ends abandoned sessions:** live for more than 24 hours, or waiting in the lobby for more than 7 days. That frees their join codes.
+- **Stored files.** Uploaded originals are removed 7 days after their conversion finished. Slide images that no deck item and no past session points to are removed once they are a day old. This closes the two items left open in Phases 2 and 4.
+- **Deleting an account** (settings page) removes the workspace, every file in it, every session and answer, and the sign in. The plan asks that a workspace owner can delete the workspace. Each presenter has exactly one workspace until teams exist, so the two are done together.
+- **Security headers** on every response: no framing by other sites, no content type sniffing, a strict referrer policy, HSTS, and no camera, microphone or location.
+- **One secret key client for each server process,** instead of one for each request. See `LOADTEST.md`.
+- **Lighthouse was run once by hand,** not added as a dependency: `npx lighthouse` against the production build, mobile form factor. Join page 100 and participant view (a question open) 100 for accessibility. The axe checks in the browser tests run on every change.
+- **Load test.** All section 18.1 targets pass on the local stack. Results and limits are in `LOADTEST.md`.
+- **No new dependencies in this phase.** The load test runs on Node's built-in TypeScript support.
+
+### Security review against section 7
+
+Each rule was checked in the code, not from memory. Where a test proves it, the test is named.
+
+| Rule                                                 | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Participants never talk to the database           | Holds. Participant pages call only `/api/join` and `/api/s/*`. The only browser use of Supabase is the realtime socket in `use-session-sync.ts`.                                                                                                                                                                                                                                                                                        |
+| 2. Row level security everywhere, nothing for `anon` | Holds. `rls.test.ts` reads zero rows from every table with the publishable key. `hardening.test.ts` covers the new `rate_limits` table and the new functions.                                                                                                                                                                                                                                                                           |
+| 3. Presenter access by row level security            | Holds. `rls.test.ts` (presenter A against presenter B), plus the report, export, progress and delete checks in `after-session.spec.ts` and the database tests. Functions that run as definer (`moderate_entry`, `delete_session`) check access first.                                                                                                                                                                                   |
+| 4. Answer key never reaches a participant early      | Holds. Two functions decide: `assembleParticipantState` (revealed items only) and `assemblePacedState` (after the end, or an answered question with instant feedback). Both have unit tests for every case, and the browser tests search the raw payloads for the key and the explanation. The review pack is refused until the session has ended.                                                                                      |
+| 5. Participant identity                              | Holds. HS256 token in an httpOnly, SameSite=Lax cookie `p_{sessionId}`, 24 hours, checked against the session in the URL. `participant-token.test.ts`.                                                                                                                                                                                                                                                                                  |
+| 6. Every response validated on the server            | Holds. Shape and option ids in `validateResponse`, session and item state inside `submit_response` with the rows locked.                                                                                                                                                                                                                                                                                                                |
+| 7. Realtime messages untrusted                       | Holds. A message only triggers a refetch. Nothing from a payload is rendered. `session-sync.test.ts`.                                                                                                                                                                                                                                                                                                                                   |
+| 8. Slide images private                              | Holds. Both buckets are private. Signed URLs last 24 hours, are cached on `session_items`, and are renewed within an hour of expiry, including for scroll back and review packs.                                                                                                                                                                                                                                                        |
+| 9. Uploads untrusted                                 | **One gap found and fixed.** Magic bytes, size and page limits, a per-job profile, a hard timeout and a non-root user were all in place. Macros were not disabled explicitly: the worker relied on headless LibreOffice not running them. Each job's profile now sets `DisableMacrosExecution` and the highest macro security level before LibreOffice starts, and a conversion test checks the settings are still in force afterwards. |
+| 10. Rate limiting tolerant of shared addresses       | Done in this phase, as above. `hardening.spec.ts` shows 40 people joining from one address while another address is blocked for guessing.                                                                                                                                                                                                                                                                                               |
+| 11. Free text as text only                           | Holds. There is no `dangerouslySetInnerHTML` or `innerHTML` anywhere in the app. The CSV export also guards against spreadsheet formulas.                                                                                                                                                                                                                                                                                               |
+
+Also checked: the secret key is only read in files marked `server-only` (`secret-boundary.test.ts`); cookie authenticated writes check the request's origin; a review link token is stored only as a hash and cannot be used to issue another link.
+
+Known limits, accepted for now:
+
+- The network address comes from `x-real-ip` or `x-forwarded-for`. On Vercel the platform sets these. Behind a different proxy, make sure it overwrites them, or a client could dodge the join guess limit by sending its own header.
+- There is no full Content Security Policy for scripts. Next.js needs a nonce for that, which would force every page to render on demand. `frame-ancestors` is set.
+- The profanity filter is a short list. Moderation by the presenter is the real control.
+
+### Not done, and why
+
+- **Deployment.** This build was made in a sandbox with no access to Vercel, Supabase cloud or Fly.io. The configuration and the runbook are written, but nothing has been deployed.
+- **The real phone test on mobile data** needs the deployed environment, so it has not been done.
+- **The worker's container image** cannot be built in the sandbox (its package mirrors are blocked). The CI job `worker-image` builds it and runs the 50 slide timing.
+
 ## Open questions for the owner (plan section 21)
 
 All six defaults were approved by the owner on 2026-12-08.

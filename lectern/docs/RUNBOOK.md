@@ -1,6 +1,6 @@
 # Runbook
 
-How to run, deploy and recover. Deployment, rollback, secret rotation and conversion reprocessing are written in Phase 8.
+How to run, deploy and recover.
 
 ## Run locally
 
@@ -40,7 +40,7 @@ The presenter sees the message stored in `conversion_jobs.error`. The detail is 
 - A fault on our side (storage or the database being away, LibreOffice crashing) is retried, up to three attempts in all.
 - A job whose worker died is claimed again once its lock is ten minutes old.
 
-To run a failed job again after fixing the cause (full procedure in Phase 8):
+To run a failed job again after fixing the cause (see also "Reprocess a failed conversion" below):
 
 ```sql
 update conversion_jobs
@@ -65,3 +65,93 @@ where id = '...';
 ## Hosted Supabase project: sign in email
 
 The magic link must point at the app, not at Supabase. In the hosted project's dashboard, under Authentication, set both the "Magic link" and "Confirm sign up" email templates to the contents of `supabase/templates/magic_link.html`, and set the site URL to the deployed app URL. Without this, sign in emails carry a link the app does not handle.
+
+## Deploy
+
+Nothing has been deployed yet: this section is the procedure, written from the configuration in the repository. Three parts, in this order.
+
+### 1. Supabase (London)
+
+1. Create a project in the London region (eu-west-2). Free is enough for development. Move to Pro before any session above about 150 people: Free allows 200 realtime connections (see `LOADTEST.md`).
+2. Apply the schema: `pnpm exec supabase link --project-ref <ref>`, then `pnpm exec supabase db push`. The migrations create the tables, the row level security policies, the functions and both private storage buckets.
+3. Authentication: set the site URL to the app's URL, and set the email templates as described under "Hosted Supabase project: sign in email" above.
+4. Note the project URL, the publishable key and the secret key for the next two parts.
+
+### 2. Web app (Vercel)
+
+1. Import the repository. Set the root directory to `apps/web` (or `lectern/apps/web` while the project lives inside another repository). `apps/web/vercel.json` pins the region to London.
+2. Set the environment variables from `apps/web/.env.example`: the two `NEXT_PUBLIC_SUPABASE_` values, `SUPABASE_SECRET_KEY`, `PARTICIPANT_TOKEN_SECRET` (`openssl rand -base64 48`) and `NEXT_PUBLIC_APP_URL` (the final address, which the QR codes use).
+3. Deploy. Then check: `/join` loads, sign in by magic link works, and a deck can be created.
+
+### 3. Conversion worker (Fly.io, London)
+
+1. `fly apps create lectern-worker` (or another name, changed in `apps/worker/fly.toml`).
+2. `fly secrets set SUPABASE_URL=... SUPABASE_SECRET_KEY=... --app lectern-worker`
+3. From the repository root: `fly deploy . --config apps/worker/fly.toml --dockerfile apps/worker/Dockerfile`
+4. Check `fly checks list --app lectern-worker` shows the health check passing, then upload a small PDF in the editor and watch it convert.
+
+### After the first deploy
+
+1. Run a whole session on a real phone on mobile data: join by QR code, slides, a question, reveal, end, review pack. This is the last acceptance test of the build and has not been done yet.
+2. Run the load test against the deployed app (`LOADTEST.md`).
+
+## Roll back
+
+- **Web app:** in Vercel, promote the previous deployment ("Instant Rollback"). Sessions in progress carry on: all state is in the database.
+- **Worker:** `fly releases --app lectern-worker`, then `fly deploy --image <the previous image>`. A job cut short is claimed again after ten minutes.
+- **Database:** migrations only add. If a release that needed a new migration is rolled back, the older code still runs against the newer schema, so leave the schema in place. To undo a migration, write a new one that reverses it. Never edit or delete a migration that has been applied.
+
+## Rotate secrets
+
+- **`PARTICIPANT_TOKEN_SECRET`:** set a new value in Vercel and redeploy. Every participant cookie stops working, so do it between sessions. Anyone in a running session is asked to join again, and gets a new identity. Review pack links still work, because they do not use this secret. The scrambled network addresses used for rate limiting also change, which only resets those counters.
+- **`SUPABASE_SECRET_KEY`:** create a new secret key in the Supabase dashboard, set it in Vercel and in Fly (`fly secrets set`), redeploy both, check that a conversion and a join both work, then delete the old key.
+- **Publishable key:** the same steps, for `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel. Open pages keep working on polling until they reload.
+- **If the secret key has leaked,** rotate it at once, then review recent rows in `usage_events` and the storage buckets, because that key bypasses row level security.
+
+## Reprocess a failed conversion
+
+1. Find the job and why it failed. The presenter sees `error`; the worker log has the detail on lines starting `[job {id}]`.
+
+   ```sql
+   select id, original_name, status, attempts, error, finished_at, original_removed_at
+   from conversion_jobs
+   where deck_id = '...'
+   order by created_at desc;
+   ```
+
+2. If the file itself is the problem (damaged, too long, password protected), there is nothing to rerun: the presenter needs to upload a corrected file.
+3. If the cause was on our side and is fixed, and `original_removed_at` is null, queue it again:
+
+   ```sql
+   update conversion_jobs
+   set status = 'queued', attempts = 0, error = null, locked_at = null, finished_at = null
+   where id = '...';
+   ```
+
+   The worker picks it up within a few seconds and inserts the slides at the position first asked for.
+
+4. If `original_removed_at` is set, the upload has been cleaned up (7 days after the job finished). Ask the presenter to upload again.
+
+## Daily maintenance
+
+One worker runs the cleanup a minute after it starts and then once a day. Its log line starts `Maintenance done:` and gives the counts. It:
+
+- ends sessions left running (live for more than 24 hours, or in the lobby for more than 7 days);
+- deletes participants, answers and flags once a workspace's retention period has passed since the session ended;
+- removes uploaded originals 7 days after their conversion finished;
+- removes slide images that no deck and no past session uses, once they are a day old;
+- drops rate limit counters older than a day.
+
+To run it by hand: `select cleanup_expired_data();` in the SQL editor does the database part. With more than one worker, set `MAINTENANCE=off` on all but one.
+
+## Rate limits
+
+- Wrong join codes: 30 a minute for each network. After that the network is refused for the rest of the minute, even with a correct code. People already in a session are not affected.
+- Answers: 20 a minute for each participant.
+- If a room reports "Too many wrong codes from this network", wait a minute. To clear it at once: `delete from rate_limits where key like 'join-fail:%';`
+
+## Before a large session
+
+- The Supabase plan allows more realtime connections than there will be people (plus two for the presenter). If not, the extra phones still work, updating about every 3 seconds.
+- The worker is healthy and any slides are already converted.
+- The projector view has been opened once on the lecture theatre machine.

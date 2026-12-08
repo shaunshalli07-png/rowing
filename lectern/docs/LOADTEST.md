@@ -16,12 +16,12 @@ Each simulated participant behaves as the sync protocol in section 8.2 says: joi
 
 One machine with 4 CPU cores and 16 GB ran everything: the load generator, the Next.js server (one Node process, production build), Postgres, the REST gateway and Realtime. 300 participants, 5 questions, joins spread over 60 seconds.
 
-| Target (section 18.1)                                         | Polling run     | Socket run                    | Result |
-| ------------------------------------------------------------- | --------------- | ----------------------------- | ------ |
-| Every join succeeds, each within 5 seconds                    | 300 of 300, slowest 76 ms | 300 of 300, slowest 52 ms | Pass |
-| 95% of clients on sockets hold a new item within 2 seconds    | not applicable  | worst action 674 ms (200 clients) | Pass |
-| 95% of clients on polling hold a new item within 5 seconds    | worst action 2,959 ms (300 clients) | worst action 3,009 ms (100 clients) | Pass |
-| Response submission p95 under 500 ms                          | 25 ms           | 15 ms                         | Pass |
+| Target (section 18.1)                                      | Polling run                         | Socket run                          | Result |
+| ---------------------------------------------------------- | ----------------------------------- | ----------------------------------- | ------ |
+| Every join succeeds, each within 5 seconds                 | 300 of 300, slowest 76 ms           | 300 of 300, slowest 52 ms           | Pass   |
+| 95% of clients on sockets hold a new item within 2 seconds | not applicable                      | worst action 674 ms (200 clients)   | Pass   |
+| 95% of clients on polling hold a new item within 5 seconds | worst action 2,959 ms (300 clients) | worst action 3,009 ms (100 clients) | Pass   |
+| Response submission p95 under 500 ms                       | 25 ms                               | 15 ms                               | Pass   |
 
 Other measurements:
 

@@ -4,7 +4,7 @@ A live audience response platform. Uploaded lecture slides and interactive quest
 
 The build follows `BUILD_PLAN.md` phase by phase. Deviations and decisions are recorded in `docs/DECISIONS.md`.
 
-**Status:** Phase 7 (report, review pack and session deletion) complete.
+**Status:** all eight phases are built and tested locally. Not yet deployed: see "Not done, and why" under Phase 8 in `docs/DECISIONS.md`.
 
 ## Layout
 
@@ -13,7 +13,8 @@ apps/web          Next.js app (pages and route handlers)
 apps/worker       Slide conversion service (PDF, PowerPoint and OpenDocument to slide images)
 packages/shared   Zod schemas, types, entitlements and constants
 supabase          Local stack config, migrations and seed data
-docs              DECISIONS.md and RUNBOOK.md
+docs              DECISIONS.md, RUNBOOK.md and LOADTEST.md
+scripts           local environment setup and the load test (pnpm loadtest)
 ```
 
 ## Local setup
