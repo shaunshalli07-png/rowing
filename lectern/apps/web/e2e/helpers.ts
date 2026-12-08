@@ -151,3 +151,60 @@ export const slideImage = (label: string) =>
     ])
     .png()
     .toBuffer();
+
+// A deck with one question of every type, built through the API.
+export async function buildQuestionDeck(page: Page) {
+  const api = page.request;
+  const { deck } = await ok<{ deck: { id: string } }>(
+    await api.post("/api/decks", { data: { title: "Every question type" } }),
+  );
+  const questions = [
+    {
+      type: "multi",
+      content: {
+        prompt: "Which of these are organelles?",
+        options: [
+          { id: "a", text: "Mitochondria" },
+          { id: "b", text: "Nucleus" },
+          { id: "c", text: "Glucose" },
+        ],
+      },
+      answer_key: { correct_option_ids: ["a", "b"], explanation: "Glucose is a sugar." },
+      settings: { allow_change: true },
+    },
+    {
+      type: "rating",
+      content: {
+        prompt: "How confident are you?",
+        min: 1,
+        max: 5,
+        min_label: "Lost",
+        max_label: "Certain",
+      },
+      answer_key: null,
+      settings: { allow_change: false },
+    },
+    {
+      type: "word_cloud",
+      content: { prompt: "One word for this lecture" },
+      answer_key: null,
+      settings: { allow_change: true, max_entries: 2, profanity_filter: true },
+    },
+    {
+      type: "free_text",
+      content: { prompt: "What is still unclear?" },
+      answer_key: null,
+      settings: { allow_change: true },
+    },
+    {
+      type: "mcq",
+      content: { prompt: MCQ.prompt, options: MCQ.options },
+      answer_key: { correct_option_ids: ["a"], explanation: MCQ.explanation },
+      settings: { allow_change: true },
+    },
+  ];
+  for (const [position, question] of questions.entries()) {
+    await ok(await api.post(`/api/decks/${deck.id}/items`, { data: { ...question, position } }));
+  }
+  return deck.id;
+}
