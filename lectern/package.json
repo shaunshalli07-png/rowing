@@ -20,7 +20,8 @@
     "db:start:core": "supabase start -x studio,edge-runtime,logflare,vector,imgproxy,postgres-meta,supavisor",
     "db:types": "supabase gen types typescript --local --schema public > packages/shared/src/database.types.ts && prettier --write packages/shared/src/database.types.ts",
     "env:local": "node scripts/write-local-env.mjs",
-    "test:db": "pnpm --filter @lectern/web test:db"
+    "test:db": "pnpm --filter @lectern/web test:db",
+    "loadtest": "node --experimental-strip-types --no-warnings scripts/loadtest.ts"
   },
   "devDependencies": {
     "prettier": "^3.10.2",
