@@ -1,0 +1,23 @@
+# The conversion worker in its production container, pointed at the local
+# Supabase stack. Start the stack first (`pnpm db:start`, `pnpm env:local`),
+# then: docker compose up --build worker
+services:
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    env_file: apps/worker/.env
+    environment:
+      # Inside the container, the host's Supabase is not on localhost.
+      SUPABASE_URL: http://host.docker.internal:54321
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:8080"
+    # The size the worker is built for (build plan, Phase 4 acceptance).
+    cpus: 1
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    restart: unless-stopped
