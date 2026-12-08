@@ -54,7 +54,7 @@ export async function POST(
     return jsonError(
       415,
       "unsupported_file",
-      "That file is not a PNG, JPEG or WebP image. Other slide formats are not supported yet.",
+      "That file is not a PNG, JPEG or WebP image. Its contents do not match its name.",
     );
   }
 

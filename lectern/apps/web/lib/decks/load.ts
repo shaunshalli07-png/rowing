@@ -1,6 +1,7 @@
 import "server-only";
 import type { ItemType, Tables } from "@lectern/shared";
 import type { PresenterContext } from "@/lib/api/presenter";
+import { CONVERSION_COLUMNS, type ConversionJob } from "@/lib/conversions/types";
 import type { DeckSummary, EditorDeck, EditorItem } from "./types";
 
 type Supabase = PresenterContext["supabase"];
@@ -48,7 +49,7 @@ export async function toEditorItems(supabase: Supabase, rows: ItemRow[]): Promis
 export async function loadDeckForEditor(
   supabase: Supabase,
   deckId: string,
-): Promise<{ deck: EditorDeck; items: EditorItem[] } | null> {
+): Promise<{ deck: EditorDeck; items: EditorItem[]; jobs: ConversionJob[] } | null> {
   const { data: deck } = await supabase
     .from("decks")
     .select("id, title")
@@ -64,7 +65,19 @@ export async function loadDeckForEditor(
     .order("position");
   if (error) throw new Error(`Loading items failed: ${error.message}`);
 
-  return { deck, items: await toEditorItems(supabase, rows) };
+  // Files still waiting or converting, so their placeholders survive a reload.
+  const { data: jobs } = await supabase
+    .from("conversion_jobs")
+    .select(CONVERSION_COLUMNS)
+    .eq("deck_id", deckId)
+    .in("status", ["queued", "processing"])
+    .order("created_at");
+
+  return {
+    deck,
+    items: await toEditorItems(supabase, rows),
+    jobs: (jobs ?? []) as ConversionJob[],
+  };
 }
 
 export async function listDecks(supabase: Supabase): Promise<DeckSummary[]> {
