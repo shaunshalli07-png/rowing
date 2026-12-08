@@ -589,8 +589,49 @@ export type Database = {
       can_access_deck: { Args: { deck_id: string }; Returns: boolean };
       can_access_session: { Args: { session_id: string }; Returns: boolean };
       can_access_session_item: { Args: { session_item_id: string }; Returns: boolean };
+      deck_delete_item: { Args: { p_item_id: string }; Returns: string };
+      deck_insert_item: {
+        Args: {
+          p_answer_key?: Json;
+          p_content: Json;
+          p_deck_id: string;
+          p_extracted_text?: string;
+          p_height?: number;
+          p_image_path?: string;
+          p_position: number;
+          p_settings?: Json;
+          p_thumb_path?: string;
+          p_type: string;
+          p_width?: number;
+        };
+        Returns: {
+          answer_key: Json | null;
+          content: NonNullable<Json>;
+          created_at: string;
+          deck_id: string;
+          extracted_text: string | null;
+          height: number | null;
+          id: string;
+          image_path: string | null;
+          position: number;
+          settings: NonNullable<Json>;
+          source_job_id: string | null;
+          speaker_notes: string | null;
+          thumb_path: string | null;
+          type: string;
+          width: number | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "items";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      deck_reorder_items: { Args: { p_deck_id: string; p_item_ids: string[] }; Returns: undefined };
       is_workspace_member: { Args: { workspace_id: string }; Returns: boolean };
       is_workspace_owner: { Args: { workspace_id: string }; Returns: boolean };
+      lock_deck: { Args: { p_deck_id: string }; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;
