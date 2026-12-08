@@ -286,6 +286,7 @@ export type Database = {
       responses: {
         Row: {
           created_at: string;
+          hidden: boolean;
           id: string;
           is_correct: boolean | null;
           participant_id: string;
@@ -297,6 +298,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          hidden?: boolean;
           id?: string;
           is_correct?: boolean | null;
           participant_id: string;
@@ -307,6 +309,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          hidden?: boolean;
           id?: string;
           is_correct?: boolean | null;
           participant_id?: string;
@@ -347,6 +350,7 @@ export type Database = {
           created_at: string;
           extracted_text: string | null;
           height: number | null;
+          hidden_words: string[];
           id: string;
           image_path: string | null;
           image_url: string | null;
@@ -370,6 +374,7 @@ export type Database = {
           created_at?: string;
           extracted_text?: string | null;
           height?: number | null;
+          hidden_words?: string[];
           id?: string;
           image_path?: string | null;
           image_url?: string | null;
@@ -392,6 +397,7 @@ export type Database = {
           created_at?: string;
           extracted_text?: string | null;
           height?: number | null;
+          hidden_words?: string[];
           id?: string;
           image_path?: string | null;
           image_url?: string | null;
@@ -695,8 +701,21 @@ export type Database = {
       };
       is_workspace_member: { Args: { workspace_id: string }; Returns: boolean };
       is_workspace_owner: { Args: { workspace_id: string }; Returns: boolean };
-      item_results: { Args: { p_session_item_id: string }; Returns: Json };
+      item_results: {
+        Args: { p_include_hidden?: boolean; p_session_item_id: string };
+        Returns: Json;
+      };
       lock_deck: { Args: { p_deck_id: string }; Returns: undefined };
+      moderate_entry: {
+        Args: {
+          p_hidden: boolean;
+          p_response_id?: string;
+          p_session_id: string;
+          p_session_item_id: string;
+          p_word?: string;
+        };
+        Returns: number;
+      };
       participant_state_raw: {
         Args: { p_participant_id: string; p_session_id: string };
         Returns: Json;
