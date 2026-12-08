@@ -51,6 +51,7 @@ export type Database = {
           mime: string | null;
           original_name: string | null;
           original_path: string;
+          original_removed_at: string | null;
           page_count: number | null;
           size_bytes: number | null;
           status: string;
@@ -70,6 +71,7 @@ export type Database = {
           mime?: string | null;
           original_name?: string | null;
           original_path: string;
+          original_removed_at?: string | null;
           page_count?: number | null;
           size_bytes?: number | null;
           status?: string;
@@ -88,6 +90,7 @@ export type Database = {
           mime?: string | null;
           original_name?: string | null;
           original_path?: string;
+          original_removed_at?: string | null;
           page_count?: number | null;
           size_bytes?: number | null;
           status?: string;
@@ -286,6 +289,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      rate_limits: {
+        Row: {
+          count: number;
+          key: string;
+          window_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          count?: number;
+          key: string;
+          window_start: string;
+        };
+        Update: {
+          count?: number;
+          key?: string;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
       responses: {
         Row: {
           created_at: string;
@@ -438,6 +460,7 @@ export type Database = {
           join_code: string;
           max_position_reached: number;
           mode: string;
+          participant_data_deleted_at: string | null;
           results_on_screen: boolean;
           settings: NonNullable<Json>;
           started_at: string | null;
@@ -458,6 +481,7 @@ export type Database = {
           join_code: string;
           max_position_reached?: number;
           mode?: string;
+          participant_data_deleted_at?: string | null;
           results_on_screen?: boolean;
           settings?: NonNullable<Json>;
           started_at?: string | null;
@@ -477,6 +501,7 @@ export type Database = {
           join_code?: string;
           max_position_reached?: number;
           mode?: string;
+          participant_data_deleted_at?: string | null;
           results_on_screen?: boolean;
           settings?: NonNullable<Json>;
           started_at?: string | null;
@@ -574,6 +599,7 @@ export type Database = {
           id: string;
           name: string;
           plan: string;
+          retention_months: number;
         };
         ComputedFields: never;
         Insert: {
@@ -581,12 +607,14 @@ export type Database = {
           id?: string;
           name: string;
           plan?: string;
+          retention_months?: number;
         };
         Update: {
           created_at?: string;
           id?: string;
           name?: string;
           plan?: string;
+          retention_months?: number;
         };
         Relationships: [];
       };
@@ -613,6 +641,7 @@ export type Database = {
           mime: string | null;
           original_name: string | null;
           original_path: string;
+          original_removed_at: string | null;
           page_count: number | null;
           size_bytes: number | null;
           status: string;
@@ -625,6 +654,7 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      cleanup_expired_data: { Args: Record<PropertyKey, never>; Returns: Json };
       complete_conversion_job: {
         Args: { p_attempt: number; p_job_id: string; p_pages: Json };
         Returns: number;
@@ -649,6 +679,7 @@ export type Database = {
           join_code: string;
           max_position_reached: number;
           mode: string;
+          participant_data_deleted_at: string | null;
           results_on_screen: boolean;
           settings: NonNullable<Json>;
           started_at: string | null;
@@ -726,11 +757,15 @@ export type Database = {
         };
         Returns: number;
       };
+      orphaned_slide_files: { Args: { p_limit?: number }; Returns: string[] };
       paced_state_raw: { Args: { p_participant_id: string; p_session_id: string }; Returns: Json };
       participant_state_raw: {
         Args: { p_participant_id: string; p_session_id: string };
         Returns: Json;
       };
+      rate_limit_count: { Args: { p_key: string; p_window_seconds: number }; Returns: number };
+      rate_limit_hit: { Args: { p_key: string; p_window_seconds: number }; Returns: number };
+      rate_limit_window: { Args: { p_window_seconds: number }; Returns: string };
       session_apply_action: {
         Args: {
           p_action: string;
@@ -759,6 +794,13 @@ export type Database = {
       };
       toggle_lost: { Args: { p_participant_id: string; p_session_id: string }; Returns: Json };
       touch_conversion_job: { Args: { p_attempt: number; p_job_id: string }; Returns: boolean };
+      workspace_storage_files: {
+        Args: { p_workspace_id: string };
+        Returns: {
+          bucket: string;
+          path: string;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
