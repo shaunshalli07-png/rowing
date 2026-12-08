@@ -4,6 +4,7 @@ import { pollIntervalMs, port } from "./config";
 import { parseWorkerEnv } from "./env";
 import { processJob } from "./job";
 import { startLoop } from "./loop";
+import { scheduleMaintenance } from "./maintenance";
 import { claimJob, createStore, createWorkerClient } from "./supabase-store";
 
 try {
@@ -22,6 +23,10 @@ const loop = startLoop({
   process: (job) => processJob(job, store),
   intervalMs,
 });
+
+// The scheduled cleanup job (build plan Phase 8). Set MAINTENANCE=off on all
+// but one instance when running several workers.
+const maintenance = process.env.MAINTENANCE === "off" ? null : scheduleMaintenance(client);
 
 // The only inbound port: a health check. Unhealthy when polling has stalled
 // for much longer than any single conversion should take.
@@ -50,6 +55,7 @@ const shutdown = (signal: string) => {
   stopping = true;
   console.log(`${signal} received. Stopping after the current job.`);
   server.close();
+  maintenance?.stop();
   void loop.stop().then(() => process.exit(0));
 };
 process.on("SIGTERM", () => shutdown("SIGTERM"));
