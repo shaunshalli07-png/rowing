@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { api, json } from "@/lib/editor/client-api";
 import { useSessionSync } from "@/lib/realtime/use-session-sync";
 import type { ParticipantState } from "@/lib/session/types";
+import { PacedView } from "./paced-view";
 import { Question } from "./question";
 
 export function ParticipantView({ sessionId, code }: { sessionId: string; code: string }) {
@@ -53,6 +54,13 @@ export function ParticipantView({ sessionId, code }: { sessionId: string; code: 
   }
 
   const { session, item } = state;
+  if (session.mode === "student_paced" && session.status !== "lobby") {
+    return (
+      <Shell title={session.title}>
+        <PacedView sessionId={sessionId} version={state.v} />
+      </Shell>
+    );
+  }
   return (
     <Shell title={session.title} position={item ? `${state.position + 1} of ${state.total}` : null}>
       {session.status === "lobby" ? (

@@ -14,7 +14,7 @@ import {
   type ItemIssue,
   type QuestionType,
 } from "@lectern/shared";
-import { PresentButton } from "@/components/decks/deck-actions";
+import { PresentButton, PresentOptionsButton } from "@/components/decks/deck-actions";
 import { FLATTENED_NOTICE, slideFileProblem } from "@/lib/conversions/messages";
 import { MAX_ACTIVE_CONVERSIONS_PER_DECK, type ConversionJob } from "@/lib/conversions/types";
 import { uploadOriginal } from "@/lib/editor/upload-original";
@@ -582,7 +582,12 @@ export function DeckEditor({ deck, initialItems, initialJobs = [] }: Props) {
             {status.text}
           </p>
           {/* Always in place, so the header does not shift as changes save. */}
-          {entries.length === 0 ? null : <PresentButton deckId={deck.id} disabled={unsaved} />}
+          {entries.length === 0 ? null : (
+            <>
+              <PresentOptionsButton deckId={deck.id} disabled={unsaved} />
+              <PresentButton deckId={deck.id} disabled={unsaved} />
+            </>
+          )}
         </div>
         {titleError ? (
           <p

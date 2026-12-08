@@ -17,7 +17,10 @@ export function Screen({ sessionId, initialState, joinUrl, joinHost }: Props) {
   const { state, act, results } = usePresenterSession(sessionId, initialState);
   const [badge, setBadge] = useState(true);
   const { session, item } = state;
-  const live = session.status === "live";
+  const paced = session.mode === "student_paced";
+  const running = session.status === "live";
+  // "live" here means the presenter is leading, item by item.
+  const live = running && !paced;
 
   usePresenterKeys({
     act: (action) => void act(action),
@@ -30,6 +33,14 @@ export function Screen({ sessionId, initialState, joinUrl, joinHost }: Props) {
     <main className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-black text-white on-dark">
       {session.status === "lobby" ? (
         <JoinDetails code={session.join_code} joinUrl={joinUrl} joinHost={joinHost} tone="dark" />
+      ) : null}
+
+      {/* Self-paced: there is no shared item, so the screen keeps showing how to join. */}
+      {running && paced ? (
+        <div className="space-y-8 text-center">
+          <JoinDetails code={session.join_code} joinUrl={joinUrl} joinHost={joinHost} tone="dark" />
+          <p className="text-2xl">Answer the questions on your phone, at your own pace.</p>
+        </div>
       ) : null}
 
       {session.status === "ended" ? <p className="text-4xl font-semibold">Session ended</p> : null}

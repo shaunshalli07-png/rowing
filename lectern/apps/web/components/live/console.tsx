@@ -8,6 +8,7 @@ import { readPrompt } from "@/lib/editor/drafts";
 import type { PresenterState } from "@/lib/session/types";
 import { ItemResultsView } from "./results";
 import { JoinDetails } from "./join-details";
+import { ProgressGrid } from "./progress-grid";
 import { usePresenterKeys } from "./use-presenter-keys";
 import { usePresenterSession } from "./use-presenter-session";
 
@@ -27,8 +28,9 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
   const [busy, setBusy] = useState(false);
   const { session, item } = state;
   const live = session.status === "live";
+  const paced = session.mode === "student_paced";
 
-  usePresenterKeys({ act: (action) => void act(action), enabled: live });
+  usePresenterKeys({ act: (action) => void act(action), enabled: live && !paced });
 
   const run = async (action: Parameters<typeof act>[0]) => {
     setBusy(true);
@@ -37,7 +39,10 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
   };
 
   const end = () => {
-    if (window.confirm("End this session? Participants will not be able to answer any more.")) {
+    const warning = paced
+      ? "End this activity? Everyone's answers will be locked."
+      : "End this session? Participants will not be able to answer any more.";
+    if (window.confirm(warning)) {
       void run("end");
     }
   };
@@ -65,7 +70,7 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
               Open projector view
             </Button>
             <Button type="button" variant="outline" className="text-destructive" onClick={end}>
-              End session
+              {paced ? "End activity" : "End session"}
             </Button>
           </div>
         ) : null}
@@ -92,6 +97,11 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
                 ? "Nobody has joined yet."
                 : `${participantCount} ${participantCount === 1 ? "person has" : "people have"} joined.`}
             </p>
+            {paced ? (
+              <p className="text-muted-foreground">
+                When you start, everyone works through the questions at their own pace.
+              </p>
+            ) : null}
             <Button type="button" onClick={() => void run("start")} disabled={busy}>
               Start session
             </Button>
@@ -100,7 +110,13 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
       ) : null}
 
       {session.status === "ended" ? (
-        <section className="grid flex-1 place-items-center rounded-md border border-border p-6">
+        <section
+          className={
+            paced
+              ? "rounded-md border border-border p-6"
+              : "grid flex-1 place-items-center rounded-md border border-border p-6"
+          }
+        >
           <div className="space-y-3 text-center">
             <p className="text-lg font-medium">This session has ended</p>
             <p className="text-muted-foreground">The join code has been released.</p>
@@ -111,7 +127,14 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
         </section>
       ) : null}
 
-      {live && item ? (
+      {paced && session.status !== "lobby" ? (
+        <section aria-label="Progress" className="space-y-3">
+          <h2 className="text-lg font-medium">Progress</h2>
+          <ProgressGrid sessionId={sessionId} running={live} />
+        </section>
+      ) : null}
+
+      {live && item && !paced ? (
         <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <section aria-label="Current item" className="flex min-h-0 flex-col gap-3">
             <div className="flex flex-1 items-center justify-center rounded-md border border-border bg-muted p-4">
