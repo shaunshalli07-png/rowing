@@ -95,6 +95,21 @@ Dated entries for every deviation from `BUILD_PLAN.md` and every ambiguity resol
 21. **Original files are kept** after conversion. Removing them is part of the retention job in Phase 8.
 22. **Dependencies added to the worker:** `@supabase/supabase-js` (queue and storage), `sharp` (WebP and thumbnails, per the plan), `fflate` (reading the zip container of `.pptx` and `.odp`), `fast-xml-parser` (PowerPoint XML).
 
+## 2026-12-08: Phase 5
+
+Question types: multiple select, rating, word cloud and free text, with moderation.
+
+- **Two columns added to the data model.** `responses.hidden` marks a free text answer the presenter has hidden, and `session_items.hidden_words` lists the word cloud words hidden for that question. The plan asks for moderation but names no columns for it.
+- **Moderation is a database function.** `moderate_entry` checks that the caller can access the session, makes the change and raises `state_version`, so every screen refetches through the normal sync path.
+- **Only the console sees hidden entries.** The results endpoint returns them when called with `?view=console`, which needs a signed-in workspace member. The projector and participants never receive hidden text.
+- **Word cloud entries are stored normalised** (trimmed, lower case, single spaces), with one vote per participant per word. The cloud is laid out with CSS and has a ranked list beside it for screen readers. No layout library was added.
+- **The profanity filter is a short built-in list** that also catches common letter swaps. It is a first line only. Moderation by the presenter is the backstop.
+- **Aggregates are capped.** A word cloud returns its top 60 words and free text its newest 200 answers.
+- **Projector colours.** The projector is white on black, so `globals.css` has an `on-dark` set of tokens. The automated accessibility check found the contrast failures this fixes.
+- **Next.js dev badge turned off** (`devIndicators: false`). It sat over the bottom left of the console and took clicks meant for a checkbox.
+- **New dependency:** `@axe-core/playwright` (development only), for automated accessibility checks of the results views, which the phase's acceptance criteria ask for.
+- **Test deadline.** The browser test allows 5 seconds for a moderation change to reach the projector. It normally arrives in well under 2, but two browser projects running in parallel on a small machine made a 2 second deadline fail once.
+
 ## Open questions for the owner (plan section 21)
 
 All six defaults were approved by the owner on 2026-12-08.

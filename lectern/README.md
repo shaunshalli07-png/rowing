@@ -4,7 +4,7 @@ A live audience response platform. Uploaded lecture slides and interactive quest
 
 The build follows `BUILD_PLAN.md` phase by phase. Deviations and decisions are recorded in `docs/DECISIONS.md`.
 
-**Status:** Phase 4 (slide conversion worker) complete.
+**Status:** Phase 5 (all question types and moderation) complete.
 
 ## Layout
 
