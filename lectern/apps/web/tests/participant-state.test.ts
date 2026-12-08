@@ -143,4 +143,13 @@ describe("assembleParticipantState", () => {
     expect(wire).not.toContain("image_url_expires_at");
     expect(wire).not.toContain("participant_exists");
   });
+
+  it("sends no current item in a student-paced session", () => {
+    const paced = raw({});
+    paced.session.mode = "student_paced";
+    const state = assembleParticipantState(paced);
+    expect(state.item).toBeNull();
+    expect(state.preload).toEqual([]);
+    expect(JSON.stringify(state)).not.toContain("correct_option_ids");
+  });
 });

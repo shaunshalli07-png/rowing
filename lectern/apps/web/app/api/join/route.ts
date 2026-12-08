@@ -2,6 +2,7 @@ import { z } from "zod";
 import { limit } from "@lectern/shared";
 import { errors, jsonError, readJson } from "@/lib/api/http";
 import { normaliseJoinCode } from "@/lib/join-code";
+import { displayNameFor } from "@/lib/session/display-name";
 import { currentParticipantId, setParticipantCookie } from "@/lib/session/participant";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -47,15 +48,9 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
-  // Anonymous mode stores no name (build plan section 18.3).
-  let displayName: string | null = null;
-  if (session.identity_mode === "named") {
-    const name = body.data.display_name?.trim() ?? "";
-    if (name.length < 1 || name.length > 40) {
-      return jsonError(422, "name_required", "Enter your name, up to 40 characters.");
-    }
-    displayName = name;
-  }
+  const name = displayNameFor(session.identity_mode, body.data.display_name);
+  if (!name.ok) return jsonError(422, "name_required", "Enter your name, up to 40 characters.");
+  const displayName = name.value;
 
   const { count } = await admin
     .from("participants")

@@ -45,7 +45,9 @@ export type RawParticipantState = {
 // the answer key and the results leave the server only for a revealed item.
 export function assembleParticipantState(raw: RawParticipantState): ParticipantState {
   const { session } = raw;
-  const live = session.status === "live";
+  // In a student-paced session there is no shared current item: the paced
+  // endpoint serves the items, under its own rules.
+  const live = session.status === "live" && session.mode === "presenter_paced";
   const item = live ? raw.item : null;
   const revealed = item?.status === "revealed";
 

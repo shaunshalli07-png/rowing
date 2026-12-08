@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ItemType, Json } from "@lectern/shared";
 import { errors, isUuid, jsonError, readJson } from "@/lib/api/http";
+import { instantFeedback } from "@/lib/session/paced-state";
 import { currentParticipantId } from "@/lib/session/participant";
 import { SUBMIT_FAILURES, validateResponse } from "@/lib/session/response-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,7 +27,7 @@ export async function POST(
   const admin = createAdminClient();
   const { data: item } = await admin
     .from("session_items")
-    .select("id, type, content, answer_key, settings")
+    .select("id, type, content, answer_key, settings, sessions(mode, settings)")
     .eq("id", body.data.session_item_id)
     .eq("session_id", sessionId)
     .maybeSingle();
@@ -49,7 +50,16 @@ export async function POST(
   }
   if (outcome !== "ok") return failure(outcome);
 
-  return Response.json({ ok: true, payload: check.payload });
+  // Instant feedback (security rule 7.4): the key for this one item goes back
+  // with the reply to its answer, which submit_response has just made final.
+  const session = item.sessions;
+  const feedback =
+    session?.mode === "student_paced" &&
+    instantFeedback(session.settings as Record<string, unknown> | null)
+      ? { is_correct: check.is_correct, answer_key: item.answer_key ?? null }
+      : null;
+
+  return Response.json({ ok: true, payload: check.payload, ...(feedback ? { feedback } : {}) });
 }
 
 function failure(code: string): Response {

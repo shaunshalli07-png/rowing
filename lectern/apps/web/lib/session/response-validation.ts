@@ -102,5 +102,6 @@ export const SUBMIT_FAILURES: Record<string, { status: number; message: string }
   not_a_question: { status: 409, message: "That item is not a question." },
   not_current_item: { status: 409, message: "The presenter has moved on from that question." },
   item_not_open: { status: 409, message: "Answers are closed for this question." },
+  already_finished: { status: 409, message: "You have finished, so your answers are locked." },
   change_not_allowed: { status: 409, message: "Your answer has been sent and cannot be changed." },
 };
