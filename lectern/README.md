@@ -4,13 +4,13 @@ A live audience response platform. Uploaded lecture slides and interactive quest
 
 The build follows `BUILD_PLAN.md` phase by phase. Deviations and decisions are recorded in `docs/DECISIONS.md`.
 
-**Status:** Phase 3 (live sessions, presenter-paced) complete.
+**Status:** Phase 4 (slide conversion worker) complete.
 
 ## Layout
 
 ```
 apps/web          Next.js app (pages and route handlers)
-apps/worker       Slide conversion service (Phase 4)
+apps/worker       Slide conversion service (PDF, PowerPoint and OpenDocument to slide images)
 packages/shared   Zod schemas, types, entitlements and constants
 supabase          Local stack config, migrations and seed data
 docs              DECISIONS.md and RUNBOOK.md
@@ -43,3 +43,5 @@ To sign in locally, ask for a link at http://localhost:3000/sign-in, then open t
 | `pnpm db:start`, `pnpm db:stop`, `pnpm db:reset` | Local Supabase stack                                    |
 
 Before the first `pnpm e2e` on a new machine, run `pnpm --filter @lectern/web exec playwright install chromium`.
+
+Converting PDF and PowerPoint files needs the worker: `pnpm --filter @lectern/worker dev`, with LibreOffice and Poppler installed (see `docs/RUNBOOK.md`). The import tests in `pnpm e2e` need them too.

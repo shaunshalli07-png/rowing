@@ -70,6 +70,31 @@ Dated entries for every deviation from `BUILD_PLAN.md` and every ambiguity resol
 13. **Dependencies:** `jose` (participant JWT, named in the plan), `qrcode` with `@types/qrcode` (QR matrix for the join badge, drawn as our own SVG).
 14. **Repository.** The owner asked for the project to live in `ojasrj/lecturn`. The GitHub account connected to the build session has no push access to that repository, so the move is still waiting. Work continues in `lectern/` on the rowing branch.
 
+## 2026-12-08: Phase 4
+
+1. **Two kinds of failure.** A problem with the file (damaged, mislabelled, password protected, too many pages, too slow to convert, deck full) fails the job at once with a plain message and is not retried, because it would fail the same way again. A fault on our side (storage, database, LibreOffice not starting) puts the job back in the queue until its three attempts are used, then fails it with a general message. The plan says only "on any error, mark failed". The presenter never sees tool output or paths: those go to the worker log.
+2. **A dead worker's job is claimed again after ten minutes, up to three attempts.** On the fourth look the job is failed by `claim_conversion_job` itself. The worker also refreshes the lock every ten pages, so a long conversion is not mistaken for an abandoned one.
+3. **Every queue call carries the attempt number.** If a slow worker wakes up after its job was claimed again, its completion or failure report is ignored. Completing a job twice adds nothing.
+4. **Finishing a job is one database function** (`complete_conversion_job`): lock the deck, check the 300 item limit, shift later items, insert the slides, mark the job done. The insert position is clamped to the deck's length at that moment, since the deck may have changed while the file converted.
+5. **Speaker notes come from the notes body placeholder only**, not every text node on the notes page as the plan words it. The notes page also holds the slide number, date and footer, which would otherwise be read aloud as notes. Slide order comes from `p:sldIdLst` in `presentation.xml`, with the rels file used to find each part.
+6. **Notes are attached only when the visible slide count equals the PDF page count.** Anything unexpected in the file (a missing part, unreadable XML) means no notes at all, and a line in the log.
+7. **Type checks.** PDF by its header, `.ppt` by the OLE header plus the PowerPoint stream name, `.pptx` and `.odp` by listing the zip. A zip that cannot be listed is passed to LibreOffice, which reports it as damaged. That is why the cut-off PowerPoint fixture gets the "could not open" message, not the "does not match its name" one.
+8. **LibreOffice exits with 0 when it cannot load a file**, so success is judged by whether a PDF was produced.
+9. **Slides are trimmed by a pixel or two** where Poppler rounds the height up, so a 16:9 slide is 1920 by 1080, not 1081.
+10. **Upload paths are chosen by the server**: `{workspace}/{deck}/uploads/{uuid}.{kind}`. The presenter's file name is stored for display and to tell the kind, and never becomes part of a path or a command line. A job can only be created for a path of exactly that shape for that deck, whose object exists in storage and is within the size limit.
+11. **The browser uploads straight to storage** with a signed upload URL (plan section 4), so files up to 60 MB do not pass through the web app. The URL allows one upload to one path. Nothing is converted until the presenter's own request creates the job, under row level security.
+12. **At most three files converting per deck at a time.** A placeholder in the strip shows upload progress, then "Waiting to convert", then "Converting". It survives a page reload. The editor polls every 2 seconds.
+13. **Reloading the item list no longer discards unsaved edits.** When new slides arrive, items the presenter is in the middle of editing keep their local version.
+14. **The strip shows a slide's own text** when it has any, in place of "Slide 7", so slides can be found in a long deck.
+15. **The animation notice is shown once per browser**, the first time a presentation file (not a PDF) is uploaded.
+16. **Keynote files are refused in the browser** with instructions to export to PDF.
+17. **`scripts/convert-local.ts`** converts one file without storage or the database. It is used to time the worker inside its container and to look into a file a presenter reports.
+18. **Performance.** The 50 slide fixture converts in about 14 seconds under a 1 CPU, 1 GB control group, with a peak of about 170 MB. The fixture is text only: decks full of photographs will be slower, and the 90 second target should be checked again with real lecture decks.
+19. **The Docker image could not be built in the build session**, which cannot reach the Debian package mirrors. The Dockerfile follows section 12.2 and CI now builds it, checks it does not run as root, and runs the 50 slide timing inside it with 1 vCPU and 1 GB. Until that job has run once, treat the image as unproven.
+20. **The worker runs its TypeScript directly with `tsx`** rather than from a compiled build, because the shared package is consumed as source.
+21. **Original files are kept** after conversion. Removing them is part of the retention job in Phase 8.
+22. **Dependencies added to the worker:** `@supabase/supabase-js` (queue and storage), `sharp` (WebP and thumbnails, per the plan), `fflate` (reading the zip container of `.pptx` and `.odp`), `fast-xml-parser` (PowerPoint XML).
+
 ## Open questions for the owner (plan section 21)
 
 All six defaults were approved by the owner on 2026-12-08.
