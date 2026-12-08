@@ -17,7 +17,7 @@ async function Editor({ params }: Pick<PageProps<"/app/decks/[id]">, "params">) 
   const data = await loadDeckForEditor(await createClient(), id);
   if (!data) notFound();
 
-  return <DeckEditor deck={data.deck} initialItems={data.items} />;
+  return <DeckEditor deck={data.deck} initialItems={data.items} initialJobs={data.jobs} />;
 }
 
 export default function DeckEditorPage({ params }: PageProps<"/app/decks/[id]">) {

@@ -5,6 +5,7 @@ import {
   IMAGE_UPLOAD_MIME_TYPES,
   ITEM_TYPE_LABELS,
   MAX_IMAGE_UPLOAD_MB,
+  MAX_SLIDE_FILE_MB,
   QUESTION_TYPES,
   type QuestionType,
 } from "@lectern/shared";
@@ -13,8 +14,15 @@ import { readPrompt } from "@/lib/editor/drafts";
 import { cn } from "@/lib/utils";
 
 // An entry in the strip: a saved item, or a placeholder for one that is still
-// being created or uploaded.
-export type StripEntry = EditorItem & { pending?: string };
+// being created or uploaded. A `conversion` placeholder stands for a whole
+// file the worker is turning into slides.
+export type StripEntry = EditorItem & { pending?: string; conversion?: boolean };
+
+// Images are processed at once. The other kinds go to the conversion worker.
+// Keynote is listed only so that choosing one gets a helpful message.
+const UPLOAD_ACCEPT = [...IMAGE_UPLOAD_MIME_TYPES, ".pdf", ".pptx", ".ppt", ".odp", ".key"].join(
+  ",",
+);
 
 type Props = {
   entries: StripEntry[];
@@ -56,7 +64,7 @@ export function ItemStrip(props: Props) {
     <nav aria-label="Deck items" className="space-y-1">
       {entries.length === 0 ? (
         <p className="pb-2 text-sm text-muted-foreground">
-          This deck is empty. Add a question or upload slide images to start.
+          This deck is empty. Add a question or upload your slides to start.
         </p>
       ) : null}
       <ol className="space-y-1">
@@ -89,6 +97,7 @@ export function ItemStrip(props: Props) {
                 setDropAt(null);
               }}
               data-item-id={entry.id}
+              data-pending={entry.pending ? "" : undefined}
               className={cn(
                 "flex items-stretch gap-1 rounded-md border p-1",
                 entry.id === selectedId ? "border-primary bg-muted" : "border-border",
@@ -115,7 +124,8 @@ export function ItemStrip(props: Props) {
                     {entry.pending
                       ? ""
                       : entry.type === "slide"
-                        ? `Slide ${index + 1}`
+                        ? // The slide's own text is easier to find in a long deck.
+                          entry.extracted_text?.trim() || `Slide ${index + 1}`
                         : readPrompt(entry.content) || "No question text"}
                   </span>
                   {invalidIds.has(entry.id) ? (
@@ -228,7 +238,7 @@ function AddSlot({
             <input
               type="file"
               multiple
-              accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
+              accept={UPLOAD_ACCEPT}
               className="sr-only"
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? []);
@@ -238,7 +248,8 @@ function AddSlot({
             />
           </label>
           <p className="px-3 pb-2 text-xs text-muted-foreground">
-            PNG, JPEG or WebP images, up to {MAX_IMAGE_UPLOAD_MB} MB each.
+            PDF, PowerPoint or OpenDocument files up to {MAX_SLIDE_FILE_MB} MB, or PNG, JPEG or WebP
+            images up to {MAX_IMAGE_UPLOAD_MB} MB each.
           </p>
         </div>
       ) : null}
