@@ -704,6 +704,7 @@ export type Database = {
         };
       };
       deck_reorder_items: { Args: { p_deck_id: string; p_item_ids: string[] }; Returns: undefined };
+      delete_session: { Args: { p_session_id: string }; Returns: boolean };
       fail_conversion_job: {
         Args: { p_attempt: number; p_error: string; p_job_id: string; p_retry?: boolean };
         Returns: string;
@@ -739,7 +740,9 @@ export type Database = {
         };
         Returns: Json;
       };
+      session_export: { Args: { p_session_id: string }; Returns: Json };
       session_progress: { Args: { p_session_id: string }; Returns: Json };
+      session_report: { Args: { p_session_id: string }; Returns: Json };
       set_session_image_urls: {
         Args: { p_expires_at: string; p_session_id: string; p_urls: Json };
         Returns: undefined;
@@ -754,6 +757,7 @@ export type Database = {
         };
         Returns: string;
       };
+      toggle_lost: { Args: { p_participant_id: string; p_session_id: string }; Returns: Json };
       touch_conversion_job: { Args: { p_attempt: number; p_job_id: string }; Returns: boolean };
     };
     Enums: {
