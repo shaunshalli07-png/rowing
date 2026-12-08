@@ -4,7 +4,7 @@ A live audience response platform. Uploaded lecture slides and interactive quest
 
 The build follows `BUILD_PLAN.md` phase by phase. Deviations and decisions are recorded in `docs/DECISIONS.md`.
 
-**Status:** Phase 2 (deck editor with questions and image slides) complete.
+**Status:** Phase 3 (live sessions, presenter-paced) complete.
 
 ## Layout
 

@@ -53,6 +53,23 @@ Dated entries for every deviation from `BUILD_PLAN.md` and every ambiguity resol
 13. **Not in this phase:** the "Present" button on the deck list (Phase 3) and PDF or PowerPoint upload (Phase 4). The upload menu says which image formats it accepts.
 14. **Dependency added:** `sharp` in the web app (image processing for direct slide upload, as the plan specifies).
 
+## 2026-12-08: Phase 3
+
+1. **Session rules live in the database.** `session_apply_action` takes the session row lock, checks `expected_version`, applies one action and bumps `state_version` in a single transaction. Two presses with the same version advance once: the second gets `stale` and the current state. `submit_response` checks session, participant, current item and item status under the same lock, so an answer cannot slip in as a question closes.
+2. **An action that changes nothing does not bump the version** (for example Next on the last item). No broadcast is sent for it.
+3. **A revealed question cannot be reopened.** Participants have seen the answer by then. Open is allowed from pending or closed only, reveal from open or closed only.
+4. **One function builds what a participant sees.** `assembleParticipantState` is the only place that decides whether `answer_key` and `results` are sent, and it sends them only when the item is revealed. The database function behind it is granted to `service_role` only.
+5. **`/api/s/{id}/version` needs no cookie.** It returns one number so it can be cached at the edge for one second and shared by every phone in the room. It reveals nothing but how often the presenter has acted. State and responses need the participant cookie.
+6. **Broadcast is sent from the server over HTTP** (`httpSend`) on a public channel `session-{id}`, carrying only `{ v }`. Clients treat it as a prompt to refetch, wait 0 to 300 ms first, and ignore versions they already have. With the socket down they poll the version every 3 seconds, and every 20 seconds as a safety net when it is up.
+7. **Join codes are 6 digits, unique among sessions that have not ended**, generated server side with a retry on clash. A code can be reused after its session ends, so the participant cookie (not the code) decides which session a phone is in.
+8. **Joining again on the same device resumes the same participant.** The cookie is `p_{sessionId}`, httpOnly, SameSite=Lax, signed with HS256 and valid for 24 hours.
+9. **Signed slide URLs are regenerated on demand** when a state request finds one within an hour of expiry, rather than by a timer.
+10. **Route groups split the presenter area**: `(main)` has the app header, `(bare)` holds the projector view with no chrome. URLs are unchanged.
+11. **Present button stays in place in the editor** and is disabled while changes are saving, so the header does not shift.
+12. **Deferred, as the plan orders them:** participant and results views for word cloud, free text and rating (Phase 5; the server already validates and stores them); the name prompt is wired but named mode has no presenter setting yet (Phase 6); rate limiting on join and responses (Phase 8); student-paced mode (Phase 6).
+13. **Dependencies:** `jose` (participant JWT, named in the plan), `qrcode` with `@types/qrcode` (QR matrix for the join badge, drawn as our own SVG).
+14. **Repository.** The owner asked for the project to live in `ojasrj/lecturn`. The GitHub account connected to the build session has no push access to that repository, so the move is still waiting. Work continues in `lectern/` on the rowing branch.
+
 ## Open questions for the owner (plan section 21)
 
 All six defaults were approved by the owner on 2026-12-08.
