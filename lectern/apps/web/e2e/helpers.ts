@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import sharp from "sharp";
 
 // Needs the local Supabase stack. Emails are caught by Mailpit.
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
@@ -49,3 +50,104 @@ export async function signInAsNewPresenter(
   await expect(page).toHaveURL(/\/app$/);
   return email;
 }
+
+export const MCQ = {
+  prompt: "Which organelle makes ATP?",
+  options: [
+    { id: "a", text: "Mitochondria" },
+    { id: "b", text: "Nucleus" },
+    { id: "c", text: "Ribosome" },
+  ],
+  explanation: "Mitochondria carry out respiration.",
+};
+
+async function ok<T>(response: import("@playwright/test").APIResponse): Promise<T> {
+  if (!response.ok()) {
+    throw new Error(`${response.url()} answered ${response.status()}: ${await response.text()}`);
+  }
+  return (await response.json()) as T;
+}
+
+// Builds a deck through the API as the signed in presenter:
+// slide, slide, multiple choice, slide. Returns the deck id.
+export async function buildDeck(page: Page, slide: (label: string) => Promise<Buffer>) {
+  const api = page.request;
+  const { deck } = await ok<{ deck: { id: string } }>(
+    await api.post("/api/decks", { data: { title: "Cell biology" } }),
+  );
+
+  const addSlide = async (label: string, position: number) =>
+    ok(
+      await api.post(`/api/decks/${deck.id}/slides`, {
+        multipart: {
+          position: String(position),
+          file: { name: `${label}.png`, mimeType: "image/png", buffer: await slide(label) },
+        },
+      }),
+    );
+
+  await addSlide("Slide one", 0);
+  await addSlide("Slide two", 1);
+  await ok(
+    await api.post(`/api/decks/${deck.id}/items`, {
+      data: {
+        type: "mcq",
+        position: 2,
+        content: { prompt: MCQ.prompt, options: MCQ.options },
+        answer_key: { correct_option_ids: ["a"], explanation: MCQ.explanation },
+        settings: { allow_change: true },
+      },
+    }),
+  );
+  await addSlide("Slide four", 3);
+
+  // Alt text identifies each slide on the participant screens.
+  const { items } = await ok<{ items: { id: string; type: string }[] }>(
+    await api.get(`/api/decks/${deck.id}/items`),
+  );
+  const labels = ["Slide one", "Slide two", "", "Slide four"];
+  for (const [index, item] of items.entries()) {
+    if (item.type !== "slide") continue;
+    await ok(await api.patch(`/api/items/${item.id}`, { data: { extracted_text: labels[index] } }));
+  }
+  return deck.id;
+}
+
+export async function createSession(page: Page, deckId: string) {
+  const { session } = await ok<{ session: { id: string; join_code: string } }>(
+    await page.request.post(`/api/decks/${deckId}/sessions`, { data: {} }),
+  );
+  return session;
+}
+
+type PresenterStateReply = { stale: boolean; state: { v: number; position: number } };
+
+// Sends one presenter action with the current version. Returns the new state.
+export async function presenterAction(
+  page: Page,
+  sessionId: string,
+  action: string,
+  expectedVersion?: number,
+) {
+  const version =
+    expectedVersion ??
+    (await ok<{ v: number }>(await page.request.get(`/api/sessions/${sessionId}/presenter-state`)))
+      .v;
+  const response = await page.request.post(`/api/sessions/${sessionId}/actions`, {
+    data: { action, expected_version: version },
+  });
+  return ok<PresenterStateReply>(response);
+}
+
+// A 16:9 slide image with its label drawn on it.
+export const slideImage = (label: string) =>
+  sharp({ create: { width: 640, height: 360, channels: 3, background: "#1e3a8a" } })
+    .composite([
+      {
+        input: Buffer.from(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><text x="40" y="190" font-size="56" fill="#fff" font-family="sans-serif">${label}</text></svg>`,
+        ),
+      },
+    ])
+    .png()
+    .toBuffer();
