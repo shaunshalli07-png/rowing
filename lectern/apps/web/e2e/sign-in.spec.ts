@@ -1,30 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
-
-// Needs the local Supabase stack. Emails are caught by Mailpit.
-const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
-
-async function signInLink(request: APIRequestContext, email: string): Promise<string> {
-  let link: string | undefined;
-  await expect
-    .poll(
-      async () => {
-        const search = await request.get(`${MAILPIT}/api/v1/search`, {
-          params: { query: `to:${email}` },
-        });
-        const { messages } = (await search.json()) as { messages: { ID: string }[] };
-        const latest = messages[0];
-        if (!latest) return false;
-        const message = await request.get(`${MAILPIT}/api/v1/message/${latest.ID}`);
-        const { HTML } = (await message.json()) as { HTML: string };
-        link = /href="([^"]*\/auth\/confirm[^"]*)"/.exec(HTML)?.[1]?.replaceAll("&amp;", "&");
-        return Boolean(link);
-      },
-      { message: `sign in email for ${email}`, timeout: 15_000 },
-    )
-    .toBe(true);
-  return link as string;
-}
+import { expect, test } from "@playwright/test";
+import { newEmail, requestLink, signInLink } from "./helpers";
 
 test("the presenter area is closed to signed out visitors", async ({ page }) => {
   await page.goto("/app");
@@ -43,12 +18,9 @@ test("a new presenter signs in by magic link, sees an empty deck list and signs 
   page,
   request,
 }) => {
-  const email = `e2e-${randomUUID()}@example.test`;
+  const email = newEmail();
 
-  await page.goto("/sign-in");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Email me a sign in link" }).click();
-  await expect(page.getByText("Check your email")).toBeVisible();
+  await requestLink(page, email);
 
   await page.goto(await signInLink(request, email));
   await page.getByRole("button", { name: "Continue to Lectern" }).click();
@@ -68,11 +40,8 @@ test("a new presenter signs in by magic link, sees an empty deck list and signs 
 });
 
 test("a used sign in link cannot be used again", async ({ page, request, browser }) => {
-  const email = `e2e-${randomUUID()}@example.test`;
-  await page.goto("/sign-in");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Email me a sign in link" }).click();
-  await expect(page.getByText("Check your email")).toBeVisible();
+  const email = newEmail();
+  await requestLink(page, email);
 
   const link = await signInLink(request, email);
   await page.goto(link);

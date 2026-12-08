@@ -27,7 +27,7 @@ export default function PresenterLayout({ children }: LayoutProps<"/app">) {
   return (
     <>
       <header className="border-b border-border">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3">
+        <div className="flex w-full items-center justify-between gap-4 px-4 py-3">
           <Link href="/app" className="text-lg font-semibold tracking-tight">
             {APP_NAME}
           </Link>
@@ -36,7 +36,7 @@ export default function PresenterLayout({ children }: LayoutProps<"/app">) {
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+      <main className="flex min-h-0 flex-1 flex-col">{children}</main>
     </>
   );
 }
