@@ -14,6 +14,9 @@ async function Account() {
           {user.email}
         </span>
       ) : null}
+      <Link href="/app/settings" className="text-sm font-medium underline underline-offset-4">
+        Settings
+      </Link>
       <form action={signOut}>
         <Button type="submit" variant="outline">
           Sign out

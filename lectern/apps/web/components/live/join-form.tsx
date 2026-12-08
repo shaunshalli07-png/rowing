@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { JOIN_CODE_LENGTH } from "@lectern/shared";
@@ -102,7 +103,10 @@ export function JoinForm({ initialCode = "", autoJoin = false }: Props) {
       </Button>
       <p className="text-sm text-muted-foreground">
         No account needed. We keep your answers for this session and do not ask who you are unless
-        the presenter has asked for names.
+        the presenter has asked for names.{" "}
+        <Link href="/privacy" className="font-medium text-primary underline underline-offset-4">
+          Privacy
+        </Link>
       </p>
     </form>
   );

@@ -41,6 +41,12 @@ export default function LandingPage() {
         <Link href="/app" className="font-medium text-primary underline underline-offset-4">
           Sign in to present
         </Link>
+        <span aria-hidden className="px-2 text-muted-foreground">
+          |
+        </span>
+        <Link href="/privacy" className="font-medium text-primary underline underline-offset-4">
+          Privacy
+        </Link>
       </p>
     </main>
   );

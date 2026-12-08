@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { APP_NAME } from "@lectern/shared";
+import { OfflineBanner } from "@/components/offline-banner";
 import { Button } from "@/components/ui/button";
 import { api, json } from "@/lib/editor/client-api";
 import { useSessionSync } from "@/lib/realtime/use-session-sync";
@@ -187,6 +188,7 @@ function Shell({
 }) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col">
+      <OfflineBanner />
       <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2 text-sm">
         <span className="min-w-0 truncate font-medium">{title || APP_NAME}</span>
         {position ? (
