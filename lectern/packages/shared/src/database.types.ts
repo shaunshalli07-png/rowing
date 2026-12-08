@@ -589,6 +589,38 @@ export type Database = {
       can_access_deck: { Args: { deck_id: string }; Returns: boolean };
       can_access_session: { Args: { session_id: string }; Returns: boolean };
       can_access_session_item: { Args: { session_item_id: string }; Returns: boolean };
+      claim_conversion_job: {
+        Args: { p_stale_after?: string };
+        Returns: {
+          attempts: number;
+          created_at: string;
+          created_by: string | null;
+          deck_id: string;
+          error: string | null;
+          finished_at: string | null;
+          id: string;
+          insert_at_position: number | null;
+          locked_at: string | null;
+          mime: string | null;
+          original_name: string | null;
+          original_path: string;
+          page_count: number | null;
+          size_bytes: number | null;
+          status: string;
+          workspace_id: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "conversion_jobs";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      complete_conversion_job: {
+        Args: { p_attempt: number; p_job_id: string; p_pages: Json };
+        Returns: number;
+      };
+      conversion_stale_after: { Args: Record<PropertyKey, never>; Returns: string };
       create_session: {
         Args: { p_deck_id: string; p_join_code: string };
         Returns: {
@@ -657,6 +689,10 @@ export type Database = {
         };
       };
       deck_reorder_items: { Args: { p_deck_id: string; p_item_ids: string[] }; Returns: undefined };
+      fail_conversion_job: {
+        Args: { p_attempt: number; p_error: string; p_job_id: string; p_retry?: boolean };
+        Returns: string;
+      };
       is_workspace_member: { Args: { workspace_id: string }; Returns: boolean };
       is_workspace_owner: { Args: { workspace_id: string }; Returns: boolean };
       item_results: { Args: { p_session_item_id: string }; Returns: Json };
@@ -688,6 +724,7 @@ export type Database = {
         };
         Returns: string;
       };
+      touch_conversion_job: { Args: { p_attempt: number; p_job_id: string }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;
