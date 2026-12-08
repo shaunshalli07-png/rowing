@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SlideFileKind } from "@lectern/shared";
-import { convertFile, type ConvertedPage } from "./convert";
+import { convertFile, officeProfileDir, officeToPdf, type ConvertedPage } from "./convert";
 import { MESSAGES, UserError } from "./errors";
 import { fixturePath } from "./fixtures";
 import { processJob, type Job, type JobStore, type PageRecord } from "./job";
@@ -273,5 +273,27 @@ describe("processJob", () => {
     expect(result.failed).toBeNull();
     expect(result.completed).toBeNull();
     expect(result.left).toEqual([]);
+  });
+});
+
+describe("LibreOffice profile", () => {
+  it("runs with macros disabled, in a profile of its own", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "convert-test-"));
+    dirs.push(workDir);
+    const inputPath = join(workDir, "original.pptx");
+    await copyFile(fixturePath("with-notes.pptx"), inputPath);
+    await officeToPdf(inputPath, workDir, "macro-check");
+
+    // LibreOffice rewrites its settings file when it exits. The settings we
+    // wrote before it started must still be in force afterwards.
+    const settings = await readFile(
+      join(officeProfileDir(workDir, "macro-check"), "user", "registrymodifications.xcu"),
+      "utf8",
+    );
+    expect(settings).toMatch(/oor:name="DisableMacrosExecution"[^>]*>\s*<value>true<\/value>/);
+    expect(settings).toMatch(/oor:name="MacroSecurityLevel"[^>]*>\s*<value>3<\/value>/);
+    // It really was used as the profile: LibreOffice filled the rest of it in.
+    expect((await readdir(officeProfileDir(workDir, "macro-check"))).length).toBeGreaterThan(0);
+    expect(settings.length).toBeGreaterThan(600);
   });
 });

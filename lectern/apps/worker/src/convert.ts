@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
@@ -149,7 +149,23 @@ export async function convertFile(options: ConvertOptions): Promise<number> {
   return pageCount;
 }
 
-async function officeToPdf(
+// Settings written into each job's LibreOffice profile before it starts
+// (security rule 7.9): macros are disabled outright, and the security level
+// is set to its highest as a second line. An uploaded file is untrusted, so
+// nothing inside it may run.
+export const OFFICE_PROFILE_SETTINGS = `<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+</oor:items>
+`;
+
+// Where a job's LibreOffice profile lives. One for each job, never shared
+// (build plan section 19, item 7).
+export const officeProfileDir = (workDir: string, profileId: string): string =>
+  join(workDir, `lo-${profileId}`);
+
+export async function officeToPdf(
   inputPath: string,
   workDir: string,
   profileId: string,
@@ -157,13 +173,16 @@ async function officeToPdf(
 ): Promise<string> {
   const outDir = join(workDir, "pdf");
   await mkdir(outDir, { recursive: true });
+  const profileDir = officeProfileDir(workDir, profileId);
+  await mkdir(join(profileDir, "user"), { recursive: true });
+  await writeFile(join(profileDir, "user", "registrymodifications.xcu"), OFFICE_PROFILE_SETTINGS);
   try {
     await run(
       "soffice",
       [
         "--headless",
         "--norestore",
-        `-env:UserInstallation=file://${join(workDir, `lo-${profileId}`)}`,
+        `-env:UserInstallation=file://${profileDir}`,
         "--convert-to",
         "pdf",
         "--outdir",
