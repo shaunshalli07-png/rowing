@@ -125,6 +125,20 @@ Student-paced mode and named identity.
 - **The projector** keeps showing how to join during a student-paced session, as there is no shared item to show.
 - **Plan check.** Creating a student-paced session goes through `can(workspace, "student_paced_mode")`.
 
+## 2026-12-08: Phase 7
+
+After the session: report, CSV export, "I'm lost", scroll back, review pack and deletion.
+
+- **Report numbers come from one database function,** `session_report`, read as the signed in presenter so row level security applies. The plan check happens on the server: parts a plan does not include are removed from the data, not just hidden on the page.
+- **Participation rate** is the share of participants who answered at least one question. Each question also shows how many answered it and, when it has a right answer, how many were correct.
+- **CSV.** UTF-8 with a byte order mark and CRLF line ends, one row for each response. In an anonymous session people are "Participant 1", "Participant 2" in joining order. A cell of participant text that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so a spreadsheet does not run it as a formula.
+- **"I'm lost" does not raise `state_version`.** The console reads the count in its normal results poll. Raising the version would make every phone refetch each time one person tapped. The request names no slide: the server uses the one being shown. The presenter sees a count, never who.
+- **Scroll back** returns slides only, up to the furthest position reached, and nothing once the session has ended (the review pack takes over).
+- **Review pack.** `/r/{sessionId}` shows the visitor's own pack. The participant comes from the cookie, or from a review link token: there is no participant id in any URL or request, so there is no way to ask for someone else's. The pack is refused until the session has ended.
+- **Review link (one endpoint beyond the plan's table).** `POST /api/s/{id}/review-link` issues a link for use after the 24 hour cookie has gone, using the plan's `review_token_hash` column. Only the SHA-256 hash is stored. The token sits in the URL fragment, which browsers do not send to servers or in referrer headers, and the page passes it in a header. A link cannot be used to issue another link.
+- **Deleting a session** uses `delete_session`, which checks access and then deletes the session. Foreign keys cascade to its items, participants, responses and flags. Usage events are kept for metering but lose their `session_id`, so no row refers to the session afterwards. Slide image files belong to the deck and are not touched.
+- **Recent sessions** are listed under the decks on `/app`, with links to the console or report and a delete button.
+
 ## Open questions for the owner (plan section 21)
 
 All six defaults were approved by the owner on 2026-12-08.
