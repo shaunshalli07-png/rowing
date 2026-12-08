@@ -10,8 +10,17 @@ const IDLE_POLL_MS = 2_000;
 
 // Shared by the console and the projector: the synced state, the action
 // dispatcher and the polled results (build plan section 8.4).
-export function usePresenterSession(sessionId: string, initialState: PresenterState) {
-  const { state: synced, accept } = useSessionSync<PresenterState>({
+export function usePresenterSession(
+  sessionId: string,
+  initialState: PresenterState,
+  // The console is sent hidden entries, marked as hidden. The projector is not.
+  view: "console" | "screen" = "screen",
+) {
+  const {
+    state: synced,
+    accept,
+    refresh,
+  } = useSessionSync<PresenterState>({
     sessionId,
     stateUrl: `/api/sessions/${sessionId}/presenter-state`,
     initialState,
@@ -45,6 +54,22 @@ export function usePresenterSession(sessionId: string, initialState: PresenterSt
     [accept, sessionId],
   );
 
+  // Hide or show one entry. The next results poll picks up the change.
+  const moderate = useCallback(
+    async (itemId: string, target: { response_id: string } | { word: string }, hidden: boolean) => {
+      try {
+        await api(
+          `/api/sessions/${sessionId}/moderate`,
+          json("POST", { session_item_id: itemId, hidden, ...target }),
+        );
+        refresh();
+      } catch (error) {
+        setProblem(error instanceof ApiError ? error.message : "That did not work. Try again.");
+      }
+    },
+    [refresh, sessionId],
+  );
+
   // Results and the participant count, polled with an ETag.
   const item = state.item;
   const itemId = item && item.type !== "slide" ? item.id : null;
@@ -58,7 +83,10 @@ export function usePresenterSession(sessionId: string, initialState: PresenterSt
     let cancelled = false;
     let etag: string | null = null;
     let timer: ReturnType<typeof setTimeout>;
-    const url = `/api/sessions/${sessionId}/results${itemId ? `?item=${itemId}` : ""}`;
+    const query = new URLSearchParams();
+    if (itemId) query.set("item", itemId);
+    if (view === "console") query.set("view", "console");
+    const url = `/api/sessions/${sessionId}/results?${query}`;
 
     const poll = async () => {
       try {
@@ -81,12 +109,13 @@ export function usePresenterSession(sessionId: string, initialState: PresenterSt
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, fast, itemId, key, sessionId]);
+  }, [active, fast, itemId, key, sessionId, view, state.v]);
 
   const current = polled?.key === key ? polled.data : null;
   return {
     state,
     act,
+    moderate,
     problem,
     dismissProblem: () => setProblem(null),
     results: current?.results ?? null,

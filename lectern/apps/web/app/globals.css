@@ -19,6 +19,18 @@
   --radius: 0.5rem;
 }
 
+/* The projector view is white on black, so the tokens that carry text or
+   bars are lightened there to keep their contrast. */
+.on-dark {
+  --muted: #262b36;
+  --muted-foreground: #c9ced8;
+  --primary: #a9bcff;
+  --primary-foreground: #0b1433;
+  --border: #4a5162;
+  --destructive: #ffa59c;
+  --success: #7fdca4;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

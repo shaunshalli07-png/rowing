@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { ITEM_TYPE_LABELS } from "@lectern/shared";
 import { Button } from "@/components/ui/button";
-import { readAnswerKey, readOptions, readPrompt } from "@/lib/editor/drafts";
-import type { ChoiceResults as Results, PresenterState } from "@/lib/session/types";
-import { ChoiceResults } from "./choice-results";
+import { readPrompt } from "@/lib/editor/drafts";
+import type { PresenterState } from "@/lib/session/types";
+import { ItemResultsView } from "./results";
 import { JoinDetails } from "./join-details";
 import { usePresenterKeys } from "./use-presenter-keys";
 import { usePresenterSession } from "./use-presenter-session";
@@ -14,8 +14,16 @@ import { usePresenterSession } from "./use-presenter-session";
 type Props = { sessionId: string; initialState: PresenterState; joinUrl: string; joinHost: string };
 
 export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
-  const { state, act, problem, dismissProblem, results, responseCount, participantCount } =
-    usePresenterSession(sessionId, initialState);
+  const {
+    state,
+    act,
+    moderate,
+    problem,
+    dismissProblem,
+    results,
+    responseCount,
+    participantCount,
+  } = usePresenterSession(sessionId, initialState, "console");
   const [busy, setBusy] = useState(false);
   const { session, item } = state;
   const live = session.status === "live";
@@ -125,17 +133,13 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
                     {ITEM_TYPE_LABELS[item.type]}. <ItemStatusText status={item.status} />
                   </p>
                   <p className="text-xl font-medium break-words">{readPrompt(item.content)}</p>
-                  {item.type === "mcq" || item.type === "multi" ? (
-                    <ChoiceResults
-                      options={readOptions(item.content)}
-                      results={results as Results | null}
-                      correctIds={readAnswerKey(item.answer_key).correctIds}
-                    />
-                  ) : (
-                    <p className="text-muted-foreground">
-                      Results for this question type are not shown yet.
-                    </p>
-                  )}
+                  <ItemResultsView
+                    type={item.type}
+                    content={item.content}
+                    results={results}
+                    answerKey={item.answer_key}
+                    onModerate={(target, hidden) => void moderate(item.id, target, hidden)}
+                  />
                   <p className="text-sm text-muted-foreground">
                     <span data-testid="response-count">{responseCount}</span> of {participantCount}{" "}
                     answered.

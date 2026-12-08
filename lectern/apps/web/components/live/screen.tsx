@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { readAnswerKey, readOptions, readPrompt } from "@/lib/editor/drafts";
-import type { ChoiceResults as Results, PresenterState } from "@/lib/session/types";
-import { ChoiceResults } from "./choice-results";
+import { readPrompt } from "@/lib/editor/drafts";
+import type { PresenterState } from "@/lib/session/types";
+import { ItemResultsView } from "./results";
 import { JoinDetails } from "./join-details";
 import { QrCode } from "./qr-code";
 import { usePresenterKeys } from "./use-presenter-keys";
@@ -25,8 +25,9 @@ export function Screen({ sessionId, initialState, joinUrl, joinHost }: Props) {
     enabled: live,
   });
 
+  // "on-dark" swaps in the lighter colour tokens from globals.css.
   return (
-    <main className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-black text-white">
+    <main className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-black text-white on-dark">
       {session.status === "lobby" ? (
         <JoinDetails code={session.join_code} joinUrl={joinUrl} joinHost={joinHost} tone="dark" />
       ) : null}
@@ -48,21 +49,18 @@ export function Screen({ sessionId, initialState, joinUrl, joinHost }: Props) {
       ) : null}
 
       {live && item && item.type !== "slide" ? (
-        <div className="w-full max-w-5xl space-y-8 px-10 [--color-muted:#262626] [--color-primary:#93b4ff] [--color-success:#4ade80]">
+        <div className="w-full max-w-5xl space-y-8 px-10 [--color-background:#171717] [--color-border:#404040] [--color-muted:#262626] [--color-muted-foreground:#b3b3b3] [--color-primary:#93b4ff] [--color-success:#4ade80]">
           <h1 className="text-4xl leading-tight font-semibold break-words lg:text-5xl">
             {readPrompt(item.content)}
           </h1>
-          {item.type === "mcq" || item.type === "multi" ? (
-            <ChoiceResults
-              size="large"
-              options={readOptions(item.content)}
-              results={results as Results | null}
-              showCounts={session.results_on_screen}
-              correctIds={
-                item.status === "revealed" ? readAnswerKey(item.answer_key).correctIds : null
-              }
-            />
-          ) : null}
+          <ItemResultsView
+            size="large"
+            type={item.type}
+            content={item.content}
+            results={results}
+            showResults={session.results_on_screen}
+            answerKey={item.status === "revealed" ? item.answer_key : null}
+          />
           <p className="text-xl text-white/70">
             {item.status === "open"
               ? "Answer on your phone now."
