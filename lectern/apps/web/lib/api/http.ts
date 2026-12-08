@@ -11,6 +11,18 @@ export function jsonError(
   return Response.json({ error: { code, message, ...extra } }, { status });
 }
 
+// 429 with a Retry-After header, for the rate limits in lib/rate-limit.ts.
+export function tooManyRequests(
+  code: string,
+  message: string,
+  retryAfterSeconds: number,
+): Response {
+  return Response.json(
+    { error: { code, message } },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
+}
+
 export const errors = {
   unauthorised: () => jsonError(401, "unauthorised", "Sign in to continue."),
   forbiddenOrigin: () => jsonError(403, "forbidden_origin", "This request came from another site."),

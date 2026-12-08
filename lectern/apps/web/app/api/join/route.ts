@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { limit } from "@lectern/shared";
-import { errors, jsonError, readJson } from "@/lib/api/http";
+import { errors, jsonError, readJson, tooManyRequests } from "@/lib/api/http";
 import { normaliseJoinCode } from "@/lib/join-code";
 import { displayNameFor } from "@/lib/session/display-name";
 import { currentParticipantId, setParticipantCookie } from "@/lib/session/participant";
+import { RATE_RULES, countAndCheck, isOverLimit, networkKey } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const bodySchema = z.object({
@@ -19,12 +20,32 @@ export async function POST(request: Request): Promise<Response> {
   const body = await readJson(request, bodySchema);
   if (!body.ok) return body.response;
 
-  const notFound = () =>
-    jsonError(404, "session_not_found", "No session with that code. Check the code and try again.");
+  const admin = createAdminClient();
+
+  // Guessing codes (security rule 7.10): after 30 wrong codes in a minute
+  // from one network, every attempt from it is refused until the minute is
+  // up, right or wrong, so guessing cannot continue. Correct codes are never
+  // counted, so a full lecture theatre joining from one address is unaffected.
+  const guessKey = networkKey("join-fail", request);
+  if (await isOverLimit(admin, guessKey, RATE_RULES.failedJoins)) {
+    return tooManyRequests(
+      "too_many_attempts",
+      "Too many wrong codes from this network. Wait a minute and try again.",
+      RATE_RULES.failedJoins.windowSeconds,
+    );
+  }
+  const notFound = async () => {
+    await countAndCheck(admin, guessKey, RATE_RULES.failedJoins);
+    return jsonError(
+      404,
+      "session_not_found",
+      "No session with that code. Check the code and try again.",
+    );
+  };
+
   const code = normaliseJoinCode(body.data.code);
   if (!code) return notFound();
 
-  const admin = createAdminClient();
   const { data: session } = await admin
     .from("sessions")
     .select("id, workspace_id, identity_mode, workspaces(plan)")
