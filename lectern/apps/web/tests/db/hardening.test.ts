@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { adminClient, createTestUser, removeTestUser, type TestUser } from "./helpers";
+import {
+  adminClient,
+  createTestUser,
+  publishableClient,
+  removeTestUser,
+  type TestUser,
+} from "./helpers";
 
 // Rate limits, retention and the cleanup job (Phase 8).
 
@@ -119,11 +125,20 @@ describe("rate limits", () => {
     expect(elsewhere.data).toBe(1);
   });
 
-  it("is closed to presenters", async () => {
-    const hit = await presenter.client.rpc("rate_limit_hit", { p_key: "x", p_window_seconds: 60 });
-    expect(hit.error).not.toBeNull();
-    const rows = await presenter.client.from("rate_limits").select("key");
-    expect(rows.data ?? []).toEqual([]);
+  it("is closed to presenters and to the publishable key", async () => {
+    await admin.rpc("rate_limit_hit", { p_key: "seeded", p_window_seconds: 3600 });
+    for (const client of [presenter.client, publishableClient()]) {
+      const hit = await client.rpc("rate_limit_hit", { p_key: "x", p_window_seconds: 60 });
+      expect(hit.error).not.toBeNull();
+      const count = await client.rpc("rate_limit_count", { p_key: "x", p_window_seconds: 60 });
+      expect(count.error).not.toBeNull();
+      const rows = await client.from("rate_limits").select("key");
+      expect(rows.data ?? []).toEqual([]);
+      const written = await client
+        .from("rate_limits")
+        .insert({ key: "forged", window_start: new Date().toISOString(), count: 1 });
+      expect(written.error).not.toBeNull();
+    }
   });
 });
 
@@ -240,6 +255,24 @@ describe("cleanup_expired_data", () => {
     await cleanup();
     const { data } = await admin.from("rate_limits").select("count").eq("key", key);
     expect(data).toEqual([{ count: 2 }]);
+  });
+
+  it("is closed to the publishable key", async () => {
+    const anon = publishableClient();
+    expect((await anon.rpc("cleanup_expired_data")).error).not.toBeNull();
+    expect((await anon.rpc("orphaned_slide_files")).error).not.toBeNull();
+    expect(
+      (await anon.rpc("delete_session", { p_session_id: crypto.randomUUID() })).error,
+    ).not.toBeNull();
+    expect(
+      (await anon.rpc("session_report", { p_session_id: crypto.randomUUID() })).error,
+    ).not.toBeNull();
+    expect(
+      (await anon.rpc("session_progress", { p_session_id: crypto.randomUUID() })).error,
+    ).not.toBeNull();
+    expect(
+      (await anon.rpc("session_export", { p_session_id: crypto.randomUUID() })).error,
+    ).not.toBeNull();
   });
 
   it("is closed to presenters, as are the storage listings", async () => {

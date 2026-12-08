@@ -256,7 +256,7 @@ test.describe("live session API", () => {
     });
     expect(drive.status()).toBe(404);
     await other.goto(`/app/sessions/${session.id}/console`);
-    await expect(other.getByText("404")).toBeVisible();
+    await expect(other.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await context.close();
   });
 });
