@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+.next
+dist
+node_modules
+test-results
+playwright-report
+supabase/.temp
+supabase/.branches
+apps/web/AGENTS.md
+apps/web/next-env.d.ts
