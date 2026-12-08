@@ -1,0 +1,1 @@
+-- Local development seed data. Empty until Phase 1 adds the schema.
