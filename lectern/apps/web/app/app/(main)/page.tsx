@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArchiveDeckButton, NewDeckButton } from "@/components/decks/deck-actions";
+import { ArchiveDeckButton, NewDeckButton, PresentButton } from "@/components/decks/deck-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { listDecks } from "@/lib/decks/load";
@@ -53,6 +53,7 @@ async function DeckList() {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <PresentButton deckId={deck.id} title={deck.title} />
             <Link
               href={`/app/decks/${deck.id}`}
               className={buttonVariants({ variant: "outline" })}

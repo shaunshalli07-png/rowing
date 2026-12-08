@@ -65,3 +65,35 @@ export function ArchiveDeckButton({ deckId, title }: { deckId: string; title: st
     </Button>
   );
 }
+
+type PresentProps = { deckId: string; title?: string; disabled?: boolean };
+
+export function PresentButton({ deckId, title, disabled = false }: PresentProps) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+
+  const present = async () => {
+    setPending(true);
+    try {
+      const { session } = await api<{ session: { id: string } }>(
+        `/api/decks/${deckId}/sessions`,
+        json("POST", {}),
+      );
+      router.push(`/app/sessions/${session.id}/console`);
+    } catch (caught) {
+      window.alert(caught instanceof ApiError ? caught.message : "Could not start a session.");
+      setPending(false);
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      onClick={present}
+      disabled={pending || disabled}
+      aria-label={title ? `Present ${title}` : undefined}
+    >
+      {pending ? "Starting" : "Present"}
+    </Button>
+  );
+}

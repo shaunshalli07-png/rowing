@@ -12,6 +12,7 @@ import {
   type ItemIssue,
   type QuestionType,
 } from "@lectern/shared";
+import { PresentButton } from "@/components/decks/deck-actions";
 import { ItemPreview } from "@/components/items/item-preview";
 import { Input } from "@/components/ui/input";
 import type { EditorDeck, EditorItem } from "@/lib/decks/types";
@@ -378,6 +379,8 @@ export function DeckEditor({ deck, initialItems }: Props) {
           >
             {status.text}
           </p>
+          {/* Always in place, so the header does not shift as changes save. */}
+          {entries.length === 0 ? null : <PresentButton deckId={deck.id} disabled={unsaved} />}
         </div>
         {titleError ? (
           <p
