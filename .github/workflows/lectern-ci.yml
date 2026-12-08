@@ -31,3 +31,28 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+
+  integration:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lectern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: lectern/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: lectern/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Start the local Supabase stack
+        run: pnpm db:start:core
+      - run: pnpm env:local
+      - name: Check generated database types are up to date
+        run: pnpm db:types && git diff --exit-code packages/shared/src/database.types.ts
+      - run: pnpm test:db
+      - run: pnpm --filter @lectern/web exec playwright install --with-deps chromium
+      - run: pnpm e2e

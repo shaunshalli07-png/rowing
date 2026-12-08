@@ -4,7 +4,7 @@ A live audience response platform. Uploaded lecture slides and interactive quest
 
 The build follows `BUILD_PLAN.md` phase by phase. Deviations and decisions are recorded in `docs/DECISIONS.md`.
 
-**Status:** Phase 0 (scaffold) complete.
+**Status:** Phase 1 (auth, tenancy, schema, row level security) complete.
 
 ## Layout
 
@@ -23,13 +23,12 @@ You need Node.js 22 or later, pnpm 10 and Docker (for the local Supabase stack).
 ```sh
 cd lectern
 pnpm install
-pnpm db:start                 # prints the local URL and keys
-cp apps/web/.env.example apps/web/.env.local
-cp apps/worker/.env.example apps/worker/.env
+pnpm db:start                 # local Supabase stack, applies the migrations
+pnpm env:local                # writes apps/web/.env.local and apps/worker/.env
 pnpm dev                      # http://localhost:3000
 ```
 
-Fill the `.env` files with the values printed by `pnpm db:start`. Nothing reads them until Phase 1.
+To sign in locally, ask for a link at http://localhost:3000/sign-in, then open the email in Mailpit at http://127.0.0.1:54324.
 
 ## Commands
 
