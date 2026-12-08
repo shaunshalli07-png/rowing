@@ -1,0 +1,33 @@
+# Fly.io configuration for the conversion worker (build plan section 21:
+# Fly.io, London). Deploy from the repository root, because the image needs
+# the whole workspace:
+#
+#   fly deploy . --config apps/worker/fly.toml --dockerfile apps/worker/Dockerfile
+#
+# Set the secrets first (docs/RUNBOOK.md): SUPABASE_URL and SUPABASE_SECRET_KEY.
+app = "lectern-worker"
+primary_region = "lhr"
+
+[env]
+  PORT = "8080"
+  WORKER_POLL_INTERVAL_MS = "2000"
+
+# The worker polls the database, so it has no public service. The health
+# check is the only thing listening.
+[checks]
+  [checks.health]
+    type = "http"
+    port = 8080
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+
+# One conversion at a time on 1 shared CPU and 1 GB: the size the 50 slide
+# timing in CI is measured on.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
+
+[[restart]]
+  policy = "always"
