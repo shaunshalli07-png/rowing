@@ -589,6 +589,34 @@ export type Database = {
       can_access_deck: { Args: { deck_id: string }; Returns: boolean };
       can_access_session: { Args: { session_id: string }; Returns: boolean };
       can_access_session_item: { Args: { session_item_id: string }; Returns: boolean };
+      create_session: {
+        Args: { p_deck_id: string; p_join_code: string };
+        Returns: {
+          created_at: string;
+          created_by: string | null;
+          current_position: number;
+          deck_id: string | null;
+          ended_at: string | null;
+          id: string;
+          identity_mode: string;
+          join_code: string;
+          max_position_reached: number;
+          mode: string;
+          results_on_screen: boolean;
+          settings: NonNullable<Json>;
+          started_at: string | null;
+          state_version: number;
+          status: string;
+          title: string | null;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "sessions";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       deck_delete_item: { Args: { p_item_id: string }; Returns: string };
       deck_insert_item: {
         Args: {
@@ -631,7 +659,35 @@ export type Database = {
       deck_reorder_items: { Args: { p_deck_id: string; p_item_ids: string[] }; Returns: undefined };
       is_workspace_member: { Args: { workspace_id: string }; Returns: boolean };
       is_workspace_owner: { Args: { workspace_id: string }; Returns: boolean };
+      item_results: { Args: { p_session_item_id: string }; Returns: Json };
       lock_deck: { Args: { p_deck_id: string }; Returns: undefined };
+      participant_state_raw: {
+        Args: { p_participant_id: string; p_session_id: string };
+        Returns: Json;
+      };
+      session_apply_action: {
+        Args: {
+          p_action: string;
+          p_expected_version: number;
+          p_position?: number;
+          p_session_id: string;
+        };
+        Returns: Json;
+      };
+      set_session_image_urls: {
+        Args: { p_expires_at: string; p_session_id: string; p_urls: Json };
+        Returns: undefined;
+      };
+      submit_response: {
+        Args: {
+          p_is_correct: boolean;
+          p_participant_id: string;
+          p_payload: Json;
+          p_session_id: string;
+          p_session_item_id: string;
+        };
+        Returns: string;
+      };
     };
     Enums: {
       [_ in never]: never;
