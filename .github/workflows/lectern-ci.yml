@@ -1,0 +1,33 @@
+name: Lectern CI
+
+on:
+  push:
+    branches: [main]
+    paths: ["lectern/**", ".github/workflows/lectern-ci.yml"]
+  pull_request:
+    paths: ["lectern/**", ".github/workflows/lectern-ci.yml"]
+
+concurrency:
+  group: lectern-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lectern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: lectern/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: lectern/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
