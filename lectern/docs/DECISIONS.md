@@ -110,6 +110,21 @@ Question types: multiple select, rating, word cloud and free text, with moderati
 - **New dependency:** `@axe-core/playwright` (development only), for automated accessibility checks of the results views, which the phase's acceptance criteria ask for.
 - **Test deadline.** The browser test allows 5 seconds for a moderation change to reach the projector. It normally arrives in well under 2, but two browser projects running in parallel on a small machine made a 2 second deadline fail once.
 
+## 2026-12-08: Phase 6
+
+Student-paced mode and named identity.
+
+- **Session options.** `create_session` takes the mode, the identity mode and `instant_feedback`. The editor has a "Session options" button beside "Present". "Present" still starts a presenter-paced session with the deck's defaults, in one click.
+- **Student-paced rules live in the database.** Starting opens every question at once. The presenter can only start and end: other actions are refused. Ending closes every question, which locks all answers. `submit_response` enforces the rest.
+- **One column added:** `participants.finished_at`. The plan asks for a confirmation at the end, so finishing is recorded and locks that participant's answers. The grid shows who has finished.
+- **When the answer key leaves the server in this mode.** After the session ends, or, with `instant_feedback` on, for a question that participant has already answered. Whether an answer was right counts as answer key data and follows the same rule. `assemblePacedState` is the one place that decides, and has tests for each case.
+- **With instant feedback an answer is final.** The reply to an answer carries the key, so a later change is refused. Otherwise anyone could answer, read the key and correct themselves.
+- **Nothing about the deck is sent before the start.** The paced endpoint returns no items while the session is in the lobby.
+- **Names.** In an anonymous session no name is asked for, and none is stored even if a request sends one. The progress grid labels people "Participant 1", "Participant 2" in joining order. It returns names only for a named session.
+- **`paced_position` records where a participant last answered,** so a reload carries on from there.
+- **The projector** keeps showing how to join during a student-paced session, as there is no shared item to show.
+- **Plan check.** Creating a student-paced session goes through `can(workspace, "student_paced_mode")`.
+
 ## Open questions for the owner (plan section 21)
 
 All six defaults were approved by the owner on 2026-12-08.

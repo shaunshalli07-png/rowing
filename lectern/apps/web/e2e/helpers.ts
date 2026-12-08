@@ -113,9 +113,15 @@ export async function buildDeck(page: Page, slide: (label: string) => Promise<Bu
   return deck.id;
 }
 
-export async function createSession(page: Page, deckId: string) {
+export type SessionOptions = {
+  mode?: "presenter_paced" | "student_paced";
+  identity_mode?: "anonymous" | "named";
+  instant_feedback?: boolean;
+};
+
+export async function createSession(page: Page, deckId: string, options: SessionOptions = {}) {
   const { session } = await ok<{ session: { id: string; join_code: string } }>(
-    await page.request.post(`/api/decks/${deckId}/sessions`, { data: {} }),
+    await page.request.post(`/api/decks/${deckId}/sessions`, { data: options }),
   );
   return session;
 }
@@ -206,5 +212,41 @@ export async function buildQuestionDeck(page: Page) {
   for (const [position, question] of questions.entries()) {
     await ok(await api.post(`/api/decks/${deck.id}/items`, { data: { ...question, position } }));
   }
+  return deck.id;
+}
+
+export const QUIZ = {
+  second: "Which base pairs with adenine in DNA?",
+  third: "What is one thing you want to go over again?",
+  secondExplanation: "Adenine pairs with thymine.",
+};
+
+// A three question quiz for student-paced sessions: two marked multiple
+// choice questions (correct answers "Mitochondria" and "Thymine") and one
+// free text question. Returns the deck id.
+export async function buildQuizDeck(page: Page) {
+  const api = page.request;
+  const { deck } = await ok<{ deck: { id: string } }>(
+    await api.post("/api/decks", { data: { title: "Revision quiz" } }),
+  );
+  const add = (position: number, data: Record<string, unknown>) =>
+    api.post(`/api/decks/${deck.id}/items`, { data: { position, ...data } }).then(ok);
+  await add(0, {
+    type: "mcq",
+    content: { prompt: MCQ.prompt, options: MCQ.options },
+    answer_key: { correct_option_ids: ["a"], explanation: MCQ.explanation },
+  });
+  await add(1, {
+    type: "mcq",
+    content: {
+      prompt: QUIZ.second,
+      options: [
+        { id: "a", text: "Cytosine" },
+        { id: "b", text: "Thymine" },
+      ],
+    },
+    answer_key: { correct_option_ids: ["b"], explanation: QUIZ.secondExplanation },
+  });
+  await add(2, { type: "free_text", content: { prompt: QUIZ.third } });
   return deck.id;
 }
