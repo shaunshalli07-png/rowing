@@ -72,6 +72,18 @@ export function databaseError(error: { code?: string; message: string }, what: s
       "The deck changed somewhere else. Reload the page and try again.",
     );
   }
+  if (error.message.includes("session_not_found")) return errors.notFound(what);
+  if (error.message.includes("deck_empty")) {
+    return jsonError(409, "deck_empty", "Add at least one slide or question before presenting.");
+  }
+  if (error.message.includes("session_ended")) {
+    return jsonError(409, "session_ended", "This session has ended.");
+  }
+  if (error.message.includes("invalid_action") || error.message.includes("unknown_action")) {
+    return jsonError(409, "invalid_action", "That is not possible right now.");
+  }
   console.error(`Database error (${what}):`, error.code, error.message);
   return errors.server();
 }
+
+export const NO_STORE = { "Cache-Control": "no-store" } as const;
