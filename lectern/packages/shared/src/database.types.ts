@@ -226,6 +226,7 @@ export type Database = {
         Row: {
           created_at: string;
           display_name: string | null;
+          finished_at: string | null;
           id: string;
           joined_at: string;
           last_seen_at: string;
@@ -237,6 +238,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           display_name?: string | null;
+          finished_at?: string | null;
           id?: string;
           joined_at?: string;
           last_seen_at?: string;
@@ -247,6 +249,7 @@ export type Database = {
         Update: {
           created_at?: string;
           display_name?: string | null;
+          finished_at?: string | null;
           id?: string;
           joined_at?: string;
           last_seen_at?: string;
@@ -628,7 +631,13 @@ export type Database = {
       };
       conversion_stale_after: { Args: Record<PropertyKey, never>; Returns: string };
       create_session: {
-        Args: { p_deck_id: string; p_join_code: string };
+        Args: {
+          p_deck_id: string;
+          p_identity_mode?: string;
+          p_instant_feedback?: boolean;
+          p_join_code: string;
+          p_mode?: string;
+        };
         Returns: {
           created_at: string;
           created_by: string | null;
@@ -716,6 +725,7 @@ export type Database = {
         };
         Returns: number;
       };
+      paced_state_raw: { Args: { p_participant_id: string; p_session_id: string }; Returns: Json };
       participant_state_raw: {
         Args: { p_participant_id: string; p_session_id: string };
         Returns: Json;
@@ -729,6 +739,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      session_progress: { Args: { p_session_id: string }; Returns: Json };
       set_session_image_urls: {
         Args: { p_expires_at: string; p_session_id: string; p_urls: Json };
         Returns: undefined;
