@@ -8,6 +8,16 @@ export type SessionMode = "presenter_paced" | "student_paced";
 export type IdentityMode = "anonymous" | "named";
 
 export type ChoiceResults = { total: number; counts: Record<string, number> };
+export type RatingResults = { total: number; mean: number | null; counts: Record<string, number> };
+// `hidden` is present only in what the presenter console is sent.
+export type WordCloudResults = {
+  total: number;
+  words: { text: string; n: number; hidden?: boolean }[];
+};
+export type FreeTextResults = {
+  total: number;
+  entries: { id: string; text: string; hidden?: boolean }[];
+};
 export type ItemResults = { total: number } & Record<string, unknown>;
 
 // Build plan section 8.3.
@@ -24,6 +34,8 @@ export type ParticipantItem = {
   results: ItemResults | null;
   flagged_lost: boolean;
   allow_change: boolean;
+  // Word cloud only: how many entries one participant may send.
+  max_entries: number | null;
 };
 
 export type ParticipantState = {

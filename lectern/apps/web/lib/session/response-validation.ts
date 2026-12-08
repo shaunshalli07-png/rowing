@@ -5,6 +5,7 @@ import {
   wordCloudSettingsSchema,
   type ItemType,
 } from "@lectern/shared";
+import { containsProfanity, normaliseEntries } from "./word-entries";
 
 export type ResponseItem = {
   type: ItemType;
@@ -68,10 +69,21 @@ export function validateResponse(item: ResponseItem, payload: unknown): Response
       return { ok: true, payload: { value }, is_correct: null };
     }
     case "word_cloud": {
-      const { entries } = parsed.data as { entries: string[] };
       const settings = wordCloudSettingsSchema.safeParse(item.settings ?? {});
       const max = settings.success ? settings.data.max_entries : 3;
-      if (entries.length > max) return invalid(`You can send up to ${max} entries.`);
+      // Stored in the form they are grouped by, with repeats removed.
+      const entries = normaliseEntries((parsed.data as { entries: string[] }).entries);
+      if (entries.length === 0) return invalid("Enter at least one word.");
+      if (entries.length > max) {
+        return invalid(`You can send up to ${max} ${max === 1 ? "entry" : "entries"}.`);
+      }
+      if (settings.success && settings.data.profanity_filter && entries.some(containsProfanity)) {
+        return {
+          ok: false,
+          code: "entry_not_allowed",
+          message: "One of your entries is not allowed in this session. Change it and try again.",
+        };
+      }
       return { ok: true, payload: { entries }, is_correct: null };
     }
     case "free_text": {

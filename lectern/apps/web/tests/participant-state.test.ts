@@ -118,6 +118,7 @@ describe("assembleParticipantState", () => {
         results: null,
         flagged_lost: false,
         allow_change: true,
+        max_entries: null,
       },
       preload: [],
     });

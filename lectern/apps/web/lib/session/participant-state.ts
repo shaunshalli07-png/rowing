@@ -74,8 +74,14 @@ export function assembleParticipantState(raw: RawParticipantState): ParticipantS
           results: revealed ? (item.results ?? null) : null,
           flagged_lost: item.flagged_lost,
           allow_change: item.settings?.allow_change !== false,
+          max_entries: item.type === "word_cloud" ? maxEntries(item.settings) : null,
         }
       : null,
     preload: live && raw.next?.type === "slide" && raw.next.image_url ? [raw.next.image_url] : [],
   };
+}
+
+export function maxEntries(settings: Record<string, unknown> | null | undefined): number {
+  const value = Number(settings?.max_entries);
+  return Number.isInteger(value) && value >= 1 && value <= 5 ? value : 3;
 }
