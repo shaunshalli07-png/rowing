@@ -76,7 +76,9 @@ export function usePresenterSession(
   const active = state.session.status !== "ended";
   const fast = item !== null && (item.status === "open" || item.status === "closed");
   const [polled, setPolled] = useState<{ key: string; data: ResultsPayload } | null>(null);
-  const key = itemId ?? "none";
+  // On a slide the console asks for the count of "I'm lost" flags instead.
+  const slideId = view === "console" && item?.type === "slide" ? item.id : null;
+  const key = itemId ?? slideId ?? "none";
 
   useEffect(() => {
     if (!active) return;
@@ -85,6 +87,7 @@ export function usePresenterSession(
     let timer: ReturnType<typeof setTimeout>;
     const query = new URLSearchParams();
     if (itemId) query.set("item", itemId);
+    if (slideId) query.set("slide", slideId);
     if (view === "console") query.set("view", "console");
     const url = `/api/sessions/${sessionId}/results?${query}`;
 
@@ -109,7 +112,7 @@ export function usePresenterSession(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, fast, itemId, key, sessionId, view, state.v]);
+  }, [active, fast, itemId, slideId, key, sessionId, view, state.v]);
 
   const current = polled?.key === key ? polled.data : null;
   return {
@@ -121,5 +124,6 @@ export function usePresenterSession(
     results: current?.results ?? null,
     responseCount: current?.response_count ?? item?.response_count ?? 0,
     participantCount: polled?.data.participant_count ?? state.participant_count,
+    lostCount: current?.lost_count ?? 0,
   };
 }

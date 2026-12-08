@@ -24,6 +24,7 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
     results,
     responseCount,
     participantCount,
+    lostCount,
   } = usePresenterSession(sessionId, initialState, "console");
   const [busy, setBusy] = useState(false);
   const { session, item } = state;
@@ -120,9 +121,17 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
           <div className="space-y-3 text-center">
             <p className="text-lg font-medium">This session has ended</p>
             <p className="text-muted-foreground">The join code has been released.</p>
-            <Link href="/app" className="font-medium text-primary underline underline-offset-4">
-              Back to your decks
-            </Link>
+            <p className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+              <Link
+                href={`/app/sessions/${sessionId}/report`}
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                Open the report
+              </Link>
+              <Link href="/app" className="font-medium text-primary underline underline-offset-4">
+                Back to your decks
+              </Link>
+            </p>
           </div>
         </section>
       ) : null}
@@ -193,6 +202,14 @@ export function Console({ sessionId, initialState, joinUrl, joinHost }: Props) {
               >
                 {state.position + 1} of {state.total}
               </span>
+              {item.type === "slide" ? (
+                <span className="ml-auto text-sm" role="status">
+                  <span className="font-semibold tabular-nums" data-testid="lost-count">
+                    {lostCount}
+                  </span>{" "}
+                  {lostCount === 1 ? "person is" : "people are"} lost on this slide
+                </span>
+              ) : null}
 
               {item.type !== "slide" ? (
                 <span className="ml-auto flex flex-wrap gap-2">

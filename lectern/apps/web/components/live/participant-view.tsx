@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { APP_NAME } from "@lectern/shared";
 import { Button } from "@/components/ui/button";
 import { api, json } from "@/lib/editor/client-api";
@@ -9,12 +9,17 @@ import { useSessionSync } from "@/lib/realtime/use-session-sync";
 import type { ParticipantState } from "@/lib/session/types";
 import { PacedView } from "./paced-view";
 import { Question } from "./question";
+import { ScrollBack } from "./scroll-back";
 
 export function ParticipantView({ sessionId, code }: { sessionId: string; code: string }) {
   const { state, error, refresh } = useSessionSync<ParticipantState>({
     sessionId,
     stateUrl: `/api/s/${sessionId}/state`,
   });
+
+  const [browsing, setBrowsing] = useState(false);
+  // What this device last set the "I'm lost" flag to, and for which item.
+  const [lost, setLost] = useState<{ itemId: string; flagged: boolean } | null>(null);
 
   // Fetch the next slide ahead of time so it appears at once.
   useEffect(() => {
@@ -61,13 +66,48 @@ export function ParticipantView({ sessionId, code }: { sessionId: string; code: 
       </Shell>
     );
   }
+  const live = session.status === "live";
+  if (live && browsing) {
+    return (
+      <Shell title={session.title}>
+        <ScrollBack
+          sessionId={sessionId}
+          livePosition={state.position}
+          onClose={() => setBrowsing(false)}
+        />
+      </Shell>
+    );
+  }
+
+  const flagged = item && lost?.itemId === item.id ? lost.flagged : (item?.flagged_lost ?? false);
+  const toggleLost = async () => {
+    if (!item) return;
+    try {
+      const reply = await api<{ flagged: boolean }>(`/api/s/${sessionId}/lost`, json("POST", {}));
+      setLost({ itemId: item.id, flagged: reply.flagged });
+    } catch {
+      // The presenter has probably moved on: the next state says where we are.
+      refresh();
+    }
+  };
+
   return (
     <Shell title={session.title} position={item ? `${state.position + 1} of ${state.total}` : null}>
       {session.status === "lobby" ? (
         <Message title="You are in">Waiting for the presenter to start.</Message>
       ) : null}
       {session.status === "ended" ? (
-        <Message title="This session has ended">Thank you for taking part.</Message>
+        <Message title="This session has ended">
+          <p>Thank you for taking part.</p>
+          <p className="mt-3">
+            <Link
+              href={`/r/${sessionId}`}
+              className="font-medium text-primary underline underline-offset-4"
+            >
+              Open your review pack
+            </Link>
+          </p>
+        </Message>
       ) : null}
       {session.status === "live" && !item ? <Message title="Waiting for the presenter" /> : null}
 
@@ -85,6 +125,28 @@ export function ParticipantView({ sessionId, code }: { sessionId: string; code: 
         )
       ) : null}
 
+      {item?.type === "slide" ? (
+        <button
+          type="button"
+          aria-pressed={flagged}
+          onClick={() => void toggleLost()}
+          className={
+            flagged
+              ? "min-h-11 self-start rounded-md border border-primary bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              : "min-h-11 self-start rounded-md border border-input px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          }
+        >
+          I&apos;m lost
+        </button>
+      ) : null}
+      {item?.type === "slide" ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {flagged
+            ? "The presenter can see that someone is lost, but not who."
+            : "Tap if you are not following. The presenter sees a count, not names."}
+        </p>
+      ) : null}
+
       {item && item.type !== "slide" ? (
         <Question
           key={item.id}
@@ -98,6 +160,17 @@ export function ParticipantView({ sessionId, code }: { sessionId: string; code: 
           }}
           onSent={refresh}
         />
+      ) : null}
+
+      {live && session.allow_scroll_back && state.position > 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-auto self-start"
+          onClick={() => setBrowsing(true)}
+        >
+          Earlier slides
+        </Button>
       ) : null}
     </Shell>
   );
